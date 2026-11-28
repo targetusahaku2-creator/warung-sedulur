@@ -72,6 +72,37 @@ const pemilik = () => peran() === 'PEMILIK';
 const tglIndo = s => { const d = new Date(s + 'T00:00:00'); return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }); };
 const waktuDari = tgl => (!tgl || tgl === hariIni() ? new Date().toISOString() : tgl + 'T12:00:00+07:00');
 const produkById = id => S.produk.find(x => x.id === id);
+/** Jumlah: bilangan bulat apa adanya, pecahan (kg) maksimal 3 desimal, koma ala Indonesia */
+const fmtJml = n => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 }).format(Math.round((Number(n) || 0) * 1000) / 1000);
+const gram = kg => Math.round(kg * 1000).toLocaleString('id-ID') + ' g';
+const subtotalItem = x => (x.subtotal !== undefined ? x.subtotal : Math.round(x.harga * x.qty));
+/* Barcode: tanpa spasi; pembanding tanpa nol di depan (UPC-A 12 digit = EAN-13 berawalan 0) */
+/* Cek digit EAN-8 / EAN-13 / UPC-A (modulo 10, bobot 3-1) — sama persis dengan server */
+const gtinValid = s => {
+  if (!/^\d{8}$|^\d{12,14}$/.test(s)) return false;
+  let sum = 0;
+  for (let i = s.length - 2, w = 3; i >= 0; i--, w = 4 - w) sum += Number(s[i]) * w;
+  return (10 - (sum % 10)) % 10 === Number(s[s.length - 1]);
+};
+/** Bentuk baku barcode: angka 0 di depan yang hilang dikembalikan bila check digit membuktikannya */
+const normBarcode = v => {
+  const asli = String(v == null ? '' : v).trim().replace(/\s+/g, '');
+  const s = asli.replace(/-/g, '');
+  if (!/^\d+$/.test(s)) return asli;
+  if (s.length === 14 && s[0] === '0' && gtinValid(s.slice(1))) return s.slice(1);
+  if (s.length === 13 || (s.length === 8 && gtinValid(s))) return s;
+  if (s.length === 7 && gtinValid('0' + s)) return '0' + s;
+  if (s.length >= 9 && s.length <= 12) { const p = ('0000' + s).slice(-13); if (gtinValid(p)) return p; }
+  return s;
+};
+const kunciBarcode = s => normBarcode(s).replace(/^0+/, '');
+const cariBarcode = kode => {
+  const n = normBarcode(kode);
+  if (!n) return null;
+  return S.produk.find(p => p.barcode && normBarcode(p.barcode) === n)            // cocok persis
+    || S.produk.find(p => p.barcode && kunciBarcode(p.barcode) === kunciBarcode(n)); // cadangan: abaikan nol depan
+};
+const miripBarcode = s => /^[0-9A-Za-z-]{6,}$/.test(normBarcode(s)) && /\d{4,}/.test(s);
 
 /* ---------- Loading overlay (bisa dipanggil bertumpuk) ---------- */
 let hitungLoading = 0;
@@ -132,7 +163,7 @@ function terapkanLokal(item) {
       if (!S.supplier.find(p => p.id === d.id)) S.supplier.push({ id: d.id, nama: d.nama, hp: d.hp, saldo_utang: 0 });
       break;
     case 'trx': {
-      d.items.forEach(it => { const p = P(it.produk_id); if (p) p.stok -= it.qty; });
+      d.items.forEach(it => { const p = P(it.produk_id); if (p) p.stok = Math.round((p.stok - it.qty) * 1000) / 1000; });
       if (d.metode === 'KASBON') {
         const c = S.pelanggan.find(x => x.id === d.pelanggan_id);
         if (c) c.saldo_kasbon += d.total - Math.min(d.bayar, d.total);
@@ -181,6 +212,8 @@ async function simpanMaster() {
 }
 
 async function pakaiMasterServer(m) {
+  S.masterAt = Date.now();
+  if (m.versi !== undefined) { S.dataVersi = String(m.versi); localStorage.setItem('dataVersi', S.dataVersi); }
   S.produk = m.produk;
   S.pelanggan = m.pelanggan;
   S.supplier = m.supplier || [];
@@ -202,12 +235,22 @@ async function antre(type, data) {
   sinkron();
 }
 
+/** Sangat ringan: server hanya menjawab satu angka versi. Data lengkap diunduh hanya bila berubah. */
+async function cekPerubahan() {
+  if (!S.sesi || !navigator.onLine || S.sedangSync || document.visibilityState !== 'visible') return;
+  try {
+    const r = await api('cekVersi');
+    if (String(r.versi) !== String(S.dataVersi || localStorage.getItem('dataVersi') || '')) await sinkron(true);
+  } catch (e) { /* jaringan putus: coba lagi di putaran berikutnya */ }
+}
+
 /* ============================================================
  * SINKRONISASI
  * ============================================================ */
 async function sinkron(paksa) {
   if (S.sedangSync || !S.sesi) return;
-  if (!navigator.onLine || (!S.outbox.length && !paksa)) { renderStatus(); return; }
+  const basi = Date.now() - (S.masterAt || 0) > 600000;   // cadangan: paling lambat 10 menit
+  if (!navigator.onLine || (!S.outbox.length && !paksa && !basi)) { renderStatus(); return; }
   S.sedangSync = true;
   renderStatus();
   let berhasil = false;
@@ -330,42 +373,302 @@ function tutupModal() {
   $('isiModal').innerHTML = '';
 }
 
-let streamKamera = null, loopScan = null;
-async function bukaScan(onKode) {
-  if (!('BarcodeDetector' in window)) { toast('HP ini belum mendukung scan bawaan. Ketik barcode secara manual.'); return; }
-  $('modalScan').classList.remove('hidden');
+/* ===== Pembaca barcode cadangan (EAN-13, UPC-A, EAN-8) untuk HP tanpa BarcodeDetector ===== */
+const DekoderEAN = (() => {
+  const L = ['3211', '2221', '2122', '1411', '1132', '1231', '1114', '1312', '1213', '3112'];   // lebar 4 garis tiap digit (kode L/R)
+  const G = L.map(s => s.split('').reverse().join(''));                                            // kode G = L dibalik
+  const PARITAS = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
+  const cekDigit = s => {
+    let sum = 0;
+    for (let i = s.length - 2, w = 3; i >= 0; i--, w = 4 - w) sum += Number(s[i]) * w;
+    return (10 - (sum % 10)) % 10 === Number(s[s.length - 1]);
+  };
+  // cocokkan 4 lebar garis dengan pola terdekat; kembalikan {d, jenis, galat}
+  function digit(runs, tabel) {
+    const tot = runs[0] + runs[1] + runs[2] + runs[3];
+    let terbaik = null;
+    for (const [jenis, pola] of tabel) {
+      pola.forEach((p, d) => {
+        let e = 0;
+        for (let k = 0; k < 4; k++) e += Math.abs(runs[k] * 7 / tot - Number(p[k]));
+        if (!terbaik || e < terbaik.galat) terbaik = { d, jenis, galat: e };
+      });
+    }
+    return terbaik;
+  }
+  const MAKS_GALAT = 1.2;
+  const mirip = (w, unit, m) => w > unit * m * 0.5 && w < unit * m * 1.6;
+  // penjaga (garis 1 modul) & total lebar tiap digit = 7 modul
+  function penjagaOk(r, i, n, unit) { for (let k = 0; k < n; k++) if (!mirip(r[i + k], unit, 1)) return false; return true; }
+  function lebarDigitOk(r, i, unit) { const t = r[i] + r[i + 1] + r[i + 2] + r[i + 3]; return t > unit * 7 * 0.75 && t < unit * 7 * 1.3; }
+  function cobaEAN13(r, i) {           // r[i] = garis hitam pertama dari penjaga awal
+    if (i + 59 > r.length) return null;
+    const unit = (r[i] + r[i + 1] + r[i + 2]) / 3;
+    if (r[i - 1] < unit * 5) return null;                                     // butuh zona sepi di depan
+    const unitAll = (r.slice(i, i + 59).reduce((a, b) => a + b, 0)) / 95;
+    if (!penjagaOk(r, i, 3, unitAll) || !penjagaOk(r, i + 27, 5, unitAll) || !penjagaOk(r, i + 56, 3, unitAll)) return null;
+    if (r[i + 59] !== undefined && r[i + 59] < unitAll * 4) return null;      // zona sepi di belakang
+    for (let k = 0; k < 12; k++) if (!lebarDigitOk(r, i + 3 + k * 4 + (k >= 6 ? 5 : 0), unitAll)) return null;
+    let kiri = '', par = '';
+    for (let k = 0; k < 6; k++) {
+      const x = digit(r.slice(i + 3 + k * 4, i + 7 + k * 4), [['L', L], ['G', G]]);
+      if (!x || x.galat > MAKS_GALAT) return null;
+      kiri += x.d; par += x.jenis;
+    }
+    let kanan = '';
+    for (let k = 0; k < 6; k++) {
+      const x = digit(r.slice(i + 32 + k * 4, i + 36 + k * 4), [['R', L]]);
+      if (!x || x.galat > MAKS_GALAT) return null;
+      kanan += x.d;
+    }
+    const d0 = PARITAS.indexOf(par);
+    if (d0 < 0) return null;
+    const kode = d0 + kiri + kanan;
+    return cekDigit(kode) ? kode : null;
+  }
+  function cobaEAN8(r, i) {
+    if (i + 43 > r.length) return null;
+    const unit = (r[i] + r[i + 1] + r[i + 2]) / 3;
+    if (r[i - 1] < unit * 5) return null;
+    const unitAll = (r.slice(i, i + 43).reduce((a, b) => a + b, 0)) / 67;
+    if (!penjagaOk(r, i, 3, unitAll) || !penjagaOk(r, i + 19, 5, unitAll) || !penjagaOk(r, i + 40, 3, unitAll)) return null;
+    if (r[i + 43] !== undefined && r[i + 43] < unitAll * 4) return null;
+    for (let k = 0; k < 8; k++) if (!lebarDigitOk(r, i + 3 + k * 4 + (k >= 4 ? 5 : 0), unitAll)) return null;
+    let kode = '';
+    for (let k = 0; k < 4; k++) { const x = digit(r.slice(i + 3 + k * 4, i + 7 + k * 4), [['L', L]]); if (!x || x.galat > MAKS_GALAT) return null; kode += x.d; }
+    for (let k = 0; k < 4; k++) { const x = digit(r.slice(i + 24 + k * 4, i + 28 + k * 4), [['R', L]]); if (!x || x.galat > MAKS_GALAT) return null; kode += x.d; }
+    return cekDigit(kode) ? kode : null;
+  }
+  // ubah satu baris kecerahan jadi lebar garis bergantian (mulai dari garis hitam)
+  function keRuns(baris) {
+    const n = baris.length, jendela = Math.max(12, Math.round(n / 10));
+    let min = 255, max = 0;
+    for (let x = 0; x < n; x++) { if (baris[x] < min) min = baris[x]; if (baris[x] > max) max = baris[x]; }
+    if (max - min < 40) return null;                                          // terlalu datar, tidak ada barcode
+    const runs = [];
+    let warna = null, pjg = 0;
+    for (let x = 0; x < n; x++) {
+      // ambang = titik tengah antara tergelap & terterang di sekitar x (tahan cahaya tidak rata)
+      let lo = 255, hi = 0;
+      for (let k = Math.max(0, x - jendela), b = Math.min(n, x + jendela); k < b; k++) { const v = baris[k]; if (v < lo) lo = v; if (v > hi) hi = v; }
+      const hitam = hi - lo > (max - min) * 0.35 ? baris[x] < (lo + hi) / 2 : false;
+      if (warna === null) { if (!hitam) continue; warna = true; pjg = 1; continue; }   // mulai dari hitam pertama
+      if (hitam === warna) pjg++; else { runs.push(pjg); warna = hitam; pjg = 1; }
+    }
+    if (warna !== null) runs.push(pjg);
+    return runs;
+  }
+  function bacaRuns(runs) {
+    if (!runs) return null;
+    const dg = [1e9].concat(runs);         // dg[0] = zona sepi buatan di depan garis hitam pertama
+    for (let i = 1; i < dg.length; i += 2) {
+      const k13 = cobaEAN13(dg, i); if (k13) return k13;
+      const k8 = cobaEAN8(dg, i); if (k8) return k8;
+    }
+    return null;
+  }
+  /** abu: Uint8Array kecerahan lebar×tinggi. Mencoba beberapa baris, dua arah. */
+  function baca(abu, lebar, tinggi) {
+    const urutan = [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7, 0.25, 0.75];
+    const hitung = {};
+    for (const f of urutan) {
+      const y = Math.floor(tinggi * f);
+      const baris = abu.subarray(y * lebar, (y + 1) * lebar);
+      const k = bacaRuns(keRuns(baris)) || bacaRuns(keRuns(Uint8Array.from(baris).reverse()));
+      if (k && (hitung[k] = (hitung[k] || 0) + 1) >= 2) return k;          // harus sama di 2 baris
+    }
+    return null;
+  }
+  return { baca, cekDigit };
+})();
+
+/* ============================================================
+ * PEMINDAI BARCODE: kamera selalu menyala, bunyi "thit", senter, ketik manual.
+ * Memakai BarcodeDetector bawaan Chrome bila ada; bila tidak, pembaca cadangan EAN/UPC.
+ * ============================================================ */
+let audioCtx = null;
+function siapkanAudio() {   // harus dipanggil dari ketukan pengguna (aturan browser)
   try {
-    streamKamera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-    const v = $('video');
-    v.srcObject = streamKamera;
-    await v.play();
-    const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'qr_code'] });
-    let terakhir = '', jeda = 0;
-    loopScan = setInterval(async () => {
-      if (!v.videoWidth) return;
-      const hasil = await det.detect(v).catch(() => []);
-      if (!hasil.length) return;
-      const kode = hasil[0].rawValue;
-      if (kode === terakhir && Date.now() < jeda) return;
-      terakhir = kode; jeda = Date.now() + 1500;
-      const p = S.produk.find(x => x.barcode === kode);
-      if (p) { onKode(p); toast('+ ' + p.nama, 1000); if (navigator.vibrate) navigator.vibrate(40); }
-      else toast('Barcode ' + kode + ' belum terdaftar', 1500);
-    }, 250);
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch (e) { audioCtx = null; }
+}
+/** "thit" pendek bernada tinggi saat berhasil; dua nada rendah saat barcode tidak dikenal */
+function bunyi(jenis) {
+  if (audioCtx) {
+    try {
+      const nada = jenis === 'gagal' ? [[440, 0, 0.12], [330, 0.16, 0.14]] : [[2400, 0, 0.09]];
+      nada.forEach(([frek, mulai, lama]) => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime + mulai;
+        o.type = 'square'; o.frequency.value = frek;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.22, t + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + lama);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(t); o.stop(t + lama + 0.02);
+      });
+    } catch (e) { /* tanpa suara */ }
+  }
+  if (navigator.vibrate) navigator.vibrate(jenis === 'gagal' ? [60, 60, 60] : 70);
+}
+
+const SCAN = { stream: null, loop: null, detektor: null, kanvas: null, senter: false, onKode: null, bebas: false, terakhir: '', dilihat: 0, calon: '' };
+
+async function bukaScan(onKode, opsi = {}) {
+  siapkanAudio();
+  Object.assign(SCAN, { onKode, bebas: !!opsi.bebas, terakhir: '', dilihat: 0, calon: '', senter: false });
+  $('modalScan').classList.remove('hidden');
+  $('btnSenter').classList.add('hidden');
+  $('btnSenter').classList.remove('aktif');
+  $('scanManual').value = '';
+  $('infoScan').textContent = 'Menyalakan kamera…';
+  const v = $('video');
+  try {
+    SCAN.stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false,
+    });
   } catch (e) {
-    toast('Kamera tidak bisa dibuka: ' + e.message);
+    $('infoScan').textContent = (e.name === 'NotAllowedError'
+      ? 'Izin kamera ditolak. Izinkan kamera untuk aplikasi ini di pengaturan HP.'
+      : 'Kamera tidak bisa dinyalakan (' + e.message + ').') + ' Sementara itu, ketik barcode di kolom bawah.';
+    return;
+  }
+  if ($('modalScan').classList.contains('hidden')) { tutupScan(); return; }   // ditutup sebelum kamera siap
+  v.srcObject = SCAN.stream;
+  await v.play().catch(() => {});
+  const track = SCAN.stream.getVideoTracks()[0];
+  try { await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) { /* tidak semua HP */ }
+  const kemampuan = track.getCapabilities ? track.getCapabilities() : {};
+  $('btnSenter').classList.toggle('hidden', !kemampuan.torch);
+
+  SCAN.detektor = null;
+  if ('BarcodeDetector' in window) {
+    try {
+      const ada = await BarcodeDetector.getSupportedFormats();
+      const pilih = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code'].filter(f => ada.includes(f));
+      if (pilih.length) SCAN.detektor = new BarcodeDetector({ formats: pilih });
+    } catch (e) { SCAN.detektor = null; }
+  }
+  $('infoScan').textContent = SCAN.detektor ? 'Arahkan barcode ke dalam bingkai.'
+    : 'Arahkan barcode ke dalam bingkai. (Pembaca cadangan: EAN-13, UPC, EAN-8.)';
+  const putaran = async () => {
+    if (!SCAN.stream) return;
+    let kode = null;
+    if (v.videoWidth) {
+      if (SCAN.detektor) { const h = await SCAN.detektor.detect(v).catch(() => []); if (h.length) kode = h[0].rawValue; }
+      else kode = bacaFrameCadangan(v);
+    }
+    if (kode) terimaKode(kode, false);
+    if (SCAN.stream) SCAN.loop = setTimeout(putaran, SCAN.detektor ? 120 : 150);
+  };
+  putaran();
+}
+
+/** Ambil bagian tengah gambar kamera pada lebar 960 px lalu baca dengan DekoderEAN */
+function bacaFrameCadangan(v) {
+  const W = 960, tinggiSumber = v.videoHeight * 0.5;
+  const H = Math.round(tinggiSumber * W / v.videoWidth);
+  const cv = SCAN.kanvas || (SCAN.kanvas = document.createElement('canvas'));
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  g.drawImage(v, 0, v.videoHeight * 0.25, v.videoWidth, tinggiSumber, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H).data;
+  const abu = new Uint8Array(W * H);
+  for (let i = 0, j = 0; i < abu.length; i++, j += 4) abu[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
+  return DekoderEAN.baca(abu, W, H);
+}
+
+function terimaKode(kodeMentah, langsung) {
+  const kode = normBarcode(kodeMentah);
+  if (!kode) return;
+  const kini = Date.now();
+  // barcode yang masih tertahan di depan kamera tidak dihitung berulang;
+  // barang yang sama dihitung lagi setelah barcode keluar dari bingkai (>0,9 detik tak terlihat) lalu di-scan ulang
+  if (!langsung && kode === SCAN.terakhir && kini - SCAN.dilihat < 900) { SCAN.dilihat = kini; return; }
+  SCAN.dilihat = kini;
+  if (!langsung && !SCAN.detektor && kode !== SCAN.calon) { SCAN.calon = kode; return; }   // cadangan: wajib sama 2 kali
+  SCAN.calon = ''; SCAN.terakhir = kode;
+  if (SCAN.bebas) { bunyi('sukses'); kilatBingkai(); const cb = SCAN.onKode; tutupScan(); cb(kode); return; }
+  const p = cariBarcode(kode);
+  if (p) { bunyi('sukses'); kilatBingkai(); SCAN.onKode(p); toast('+ ' + p.nama, 1000); }
+  else barcodeTakDikenal(kode, SCAN.onKode);
+}
+
+function kilatBingkai() {
+  const b = document.querySelector('.bingkai-scan');
+  if (!b) return;
+  b.classList.add('sukses');
+  setTimeout(() => b.classList.remove('sukses'), 350);
+}
+
+async function nyalakanSenter() {
+  const t = SCAN.stream && SCAN.stream.getVideoTracks()[0];
+  if (!t) return;
+  SCAN.senter = !SCAN.senter;
+  try { await t.applyConstraints({ advanced: [{ torch: SCAN.senter }] }); }
+  catch (e) { SCAN.senter = false; toast('Senter tidak didukung di HP ini'); }
+  $('btnSenter').classList.toggle('aktif', SCAN.senter);
+}
+
+function kirimScanManual() {
+  const v = $('scanManual').value.trim();
+  if (!v) return;
+  $('scanManual').value = '';
+  SCAN.terakhir = '';
+  terimaKode(v, true);
+}
+
+/** Barcode tidak ada di data HP: muat ulang data dulu (mungkin barang baru), lalu tawarkan pendaftaran */
+async function barcodeTakDikenal(kode, onKode) {
+  if (S.cekBarcode) return;
+  S.cekBarcode = true;
+  try {
+    if (navigator.onLine) {
+      if (S.sedangSync) await new Promise(r => setTimeout(r, 1500));
+      await sinkron(true);
+      const p = cariBarcode(kode);
+      if (p) { bunyi('sukses'); kilatBingkai(); onKode(p); toast('+ ' + p.nama, 1000); return; }
+    }
+    bunyi('gagal');
     tutupScan();
+    const el = dialog(`<h4>Barcode belum terdaftar</h4>
+      <p class="kecil-teks abu" style="margin:0 0 6px">Kode <b style="color:var(--teks)">${esc(normBarcode(kode))}</b> belum ada di daftar barang${navigator.onLine ? '' : '. HP sedang offline, jadi data barang mungkin belum terbaru'}.</p>
+      <p class="kecil-teks abu" style="margin:0">${pemilik() ? 'Daftarkan sebagai barang baru, atau pasang barcode ini ke barang yang sudah ada.' : 'Minta pemilik mendaftarkan barcode ini. Setelah itu buka Atur → Muat ulang data.'}</p>
+      <div class="aksi-detail" style="margin-top:12px">
+        ${pemilik() ? '<button class="utama" id="bdBaru">Daftarkan barang baru</button><button id="bdAda">Pasang ke barang yang ada</button>' : ''}
+        <button id="bdTutup">Tutup</button></div>`);
+    el.querySelector('#bdTutup').onclick = () => el.remove();
+    if (!pemilik()) return;
+    el.querySelector('#bdBaru').onclick = () => { el.remove(); bukaProduk('', kode); };
+    el.querySelector('#bdAda').onclick = () => {
+      el.querySelector('.kotak').innerHTML = `<h4>Pasang barcode ${esc(normBarcode(kode))} ke…</h4>
+        <input id="bdCari" placeholder="Cari nama barang" autocomplete="off"><div id="bdList" style="max-height:46vh;overflow:auto;margin-top:6px"></div>
+        <button id="bdBatal" style="width:100%;margin-top:10px">Batal</button>`;
+      const render = () => {
+        const q = el.querySelector('#bdCari').value.trim().toLowerCase();
+        el.querySelector('#bdList').innerHTML = S.produk.filter(p => !q || p.nama.toLowerCase().includes(q)).slice(0, 40).map(p => `
+          <button class="kartu-user" data-bd="${esc(p.id)}"><span class="isi"><b>${esc(p.nama)}</b><br><small>${p.barcode ? 'barcode lama: ' + esc(p.barcode) : 'belum ada barcode'}</small></span></button>`).join('');
+        el.querySelectorAll('[data-bd]').forEach(b => b.onclick = () => { el.remove(); bukaProduk(b.dataset.bd, kode); });
+      };
+      el.querySelector('#bdCari').oninput = render;
+      el.querySelector('#bdBatal').onclick = () => el.remove();
+      render();
+    };
+  } finally {
+    S.cekBarcode = false;
   }
 }
+
 function tutupScan() {
-  if (loopScan) { clearInterval(loopScan); loopScan = null; }
-  if (streamKamera) { streamKamera.getTracks().forEach(t => t.stop()); streamKamera = null; }
+  clearTimeout(SCAN.loop); SCAN.loop = null;
+  if (SCAN.stream) { SCAN.stream.getTracks().forEach(t => t.stop()); SCAN.stream = null; }
+  SCAN.senter = false;
   $('modalScan').classList.add('hidden');
 }
 
 function opsiProduk(terpilih) {
   return '<option value="">— pilih barang —</option>' + S.produk.slice().sort((a, b) => a.nama.localeCompare(b.nama))
-    .map(p => `<option value="${esc(p.id)}" ${p.id === terpilih ? 'selected' : ''}>${esc(p.nama)} (stok ${p.stok})</option>`).join('');
+    .map(p => `<option value="${esc(p.id)}" ${p.id === terpilih ? 'selected' : ''}>${esc(p.nama)} (stok ${fmtJml(p.stok)})</option>`).join('');
 }
 function opsiPelanggan(terpilih, kosong) {
   return `<option value="">${kosong || '— pilih pelanggan —'}</option>` + S.pelanggan.filter(c => c.aktif !== false).sort((a, b) => a.nama.localeCompare(b.nama))
@@ -381,29 +684,121 @@ function opsiSupplier(terpilih, kosong) {
  * ============================================================ */
 function renderProduk() {
   const q = $('cariProduk').value.trim().toLowerCase();
-  const list = S.produk.filter(p => !q || p.nama.toLowerCase().includes(q) || p.barcode === q).slice(0, 40);
+  const kb = kunciBarcode(q);
+  const list = S.produk.filter(p => !q || p.nama.toLowerCase().includes(q) || (kb && kunciBarcode(p.barcode) === kb)).slice(0, 40);
   $('gridProduk').innerHTML = list.length ? list.map(p => `
     <button class="produk" data-produk="${esc(p.id)}">
-      <b>${esc(p.nama)}</b><span class="rp">${rp(p.harga_jual)}</span><br>
-      <small class="${p.stok <= p.stok_min ? 'stok-tipis' : ''}">Stok ${p.stok} ${esc(p.satuan)}</small>
+      <b>${esc(p.nama)}</b><span class="rp">${rp(p.harga_jual)}${p.curah ? '<small>/kg</small>' : ''}</span>${p.curah ? ' <span class="label-curah">curah</span>' : ''}<br>
+      <small class="${p.stok <= p.stok_min ? 'stok-tipis' : ''}">Stok ${fmtJml(p.stok)} ${esc(p.satuan)}</small>
     </button>`).join('') : '<p class="abu">Produk tidak ditemukan.</p>';
 }
 
 function tambahKeKeranjang(id) {
   const p = produkById(id);
   if (!p) return;
+  if (p.curah) return bukaCurah(p);
   const ada = S.keranjang.find(x => x.produk_id === p.id);
   if (ada) ada.qty++;
   else S.keranjang.push({ produk_id: p.id, nama: p.nama, harga: p.harga_jual, qty: 1 });
   renderKeranjang();
 }
-const totalKeranjang = () => S.keranjang.reduce((s, x) => s + x.harga * x.qty, 0);
+/* ---------- Barang curah: jual sesuai uang atau sesuai berat (kg) ---------- */
+function bukaCurah(p, indeksUbah) {
+  const lama = indeksUbah !== undefined ? S.keranjang[indeksUbah] : null;
+  const harga = lama ? lama.harga : p.harga_jual;
+  let mode = lama && lama.modeBerat ? 'berat' : 'uang';
+  const el = dialog(`<h4>${esc(p.nama)} <span class="label-curah">curah</span></h4>
+    <p class="kecil-teks abu" style="margin:0 0 10px">Harga ${rp(harga)} per kg · stok ${fmtJml(p.stok)} kg</p>
+    <div class="chips" style="margin:0 0 8px"><button class="chip" data-mode="uang">Sesuai uang</button><button class="chip" data-mode="berat">Sesuai berat</button></div>
+    <div id="cUang"><div class="uang-cepat" style="margin:0 0 8px">${[2000, 5000, 10000, 20000, 50000].map(v => `<button data-nom="${v}">${rp(v)}</button>`).join('')}</div>
+      <input id="cNominal" type="number" inputmode="numeric" placeholder="Ketik nominal, mis. 10000" value="${lama && !lama.modeBerat ? lama.subtotal : ''}"></div>
+    <div id="cBerat" class="hidden"><div class="uang-cepat" style="margin:0 0 8px">${[100, 250, 500, 1000, 2000].map(v => `<button data-gram="${v}">${v >= 1000 ? v / 1000 + ' kg' : v + ' g'}</button>`).join('')}</div>
+      <input id="cGram" type="number" inputmode="numeric" placeholder="Ketik berat dalam gram, mis. 250" value="${lama && lama.modeBerat ? Math.round(lama.qty * 1000) : ''}"></div>
+    <div class="kotak-pin" style="margin:12px 0;padding:12px"><div class="kecil-teks abu" id="cLabel">Timbang</div><div class="angka" style="font-size:28px;letter-spacing:1px" id="cHasil">–</div>
+      <div class="kecil-teks abu" id="cKet"></div></div>
+    <p id="cPesan" class="kecil-teks utang" style="margin:0 0 8px"></p>
+    <div class="baris"><button id="cBatal">Batal</button><button class="utama" id="cOk">${lama ? 'Simpan' : 'Tambah'}</button></div>`);
+  const $c = s => el.querySelector(s);
+  let hasil = null;   // { qty (kg, 3 desimal), subtotal }
+  const hitung = () => {
+    hasil = null; $c('#cPesan').textContent = '';
+    if (mode === 'uang') {
+      const nom = Math.round(Number($c('#cNominal').value) || 0);
+      if (nom > 0) {
+        const qty = Math.round(nom / harga * 1000) / 1000;
+        if (qty < 0.001) { $c('#cPesan').textContent = 'Nominal terlalu kecil.'; }
+        else hasil = { qty, subtotal: nom };
+      }
+      $c('#cLabel').textContent = 'Timbang';
+      $c('#cHasil').textContent = hasil ? gram(hasil.qty) : '–';
+      $c('#cKet').textContent = hasil ? `${fmtJml(hasil.qty)} kg · pembeli bayar ${rp(hasil.subtotal)}` : '';
+    } else {
+      const g = Math.round(Number($c('#cGram').value) || 0);
+      if (g > 0) hasil = { qty: g / 1000, subtotal: Math.round(g / 1000 * harga) };
+      $c('#cLabel').textContent = 'Harga';
+      $c('#cHasil').textContent = hasil ? rp(hasil.subtotal) : '–';
+      $c('#cKet').textContent = hasil ? `${gram(hasil.qty)} (${fmtJml(hasil.qty)} kg)` : '';
+    }
+    if (hasil && hasil.qty > p.stok + (lama ? lama.qty : 0) - totalCurahDiKeranjang(p.id, indeksUbah)) {
+      $c('#cPesan').textContent = 'Melebihi stok tercatat. Tetap bisa disimpan, tapi cek stok nanti.';
+    }
+  };
+  const gantiMode = m => {
+    mode = m;
+    el.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('aktif', b.dataset.mode === m));
+    $c('#cUang').classList.toggle('hidden', m !== 'uang'); $c('#cBerat').classList.toggle('hidden', m !== 'berat');
+    (m === 'uang' ? $c('#cNominal') : $c('#cGram')).focus();
+    hitung();
+  };
+  el.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => gantiMode(b.dataset.mode));
+  el.querySelectorAll('[data-nom]').forEach(b => b.onclick = () => { $c('#cNominal').value = b.dataset.nom; hitung(); });
+  el.querySelectorAll('[data-gram]').forEach(b => b.onclick = () => { $c('#cGram').value = b.dataset.gram; hitung(); });
+  $c('#cNominal').oninput = hitung; $c('#cGram').oninput = hitung;
+  $c('#cBatal').onclick = () => el.remove();
+  $c('#cOk').onclick = () => {
+    if (!hasil) { $c('#cPesan').textContent = mode === 'uang' ? 'Isi nominal dulu.' : 'Isi berat dulu.'; return; }
+    const item = { produk_id: p.id, nama: p.nama, harga, qty: hasil.qty, subtotal: hasil.subtotal, curah: true, modeBerat: mode === 'berat' };
+    if (lama) S.keranjang[indeksUbah] = item; else S.keranjang.push(item);
+    el.remove();
+    renderKeranjang();
+    toast(`+ ${p.nama} ${gram(hasil.qty)} = ${rp(hasil.subtotal)}`, 1600);
+  };
+  gantiMode(mode);
+}
+const totalCurahDiKeranjang = (id, kecuali) => S.keranjang.reduce((s, x, i) => s + (x.produk_id === id && i !== kecuali ? x.qty : 0), 0);
+
+/** Ketuk angka jumlah di keranjang untuk mengetik langsung (mis. 24 butir telur) */
+function ketikJumlah(i) {
+  const x = S.keranjang[i];
+  const el = dialog(`<h4>Jumlah ${esc(x.nama)}</h4>
+    <input id="kjInput" type="number" inputmode="numeric" min="0" value="${x.qty}">
+    <p class="kecil-teks abu">Isi 0 untuk menghapus dari keranjang.</p>
+    <div class="baris"><button id="kjBatal">Batal</button><button class="utama" id="kjOk">Simpan</button></div>`);
+  const inp = el.querySelector('#kjInput');
+  inp.focus(); inp.select();
+  const simpan = () => {
+    const n = Math.floor(Number(inp.value));
+    if (!(n >= 0)) return;
+    if (n === 0) S.keranjang.splice(i, 1); else x.qty = n;
+    el.remove(); renderKeranjang();
+  };
+  el.querySelector('#kjOk').onclick = simpan;
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') simpan(); });
+  el.querySelector('#kjBatal').onclick = () => el.remove();
+}
+
+const totalKeranjang = () => S.keranjang.reduce((s, x) => s + subtotalItem(x), 0);
 
 function renderKeranjang() {
-  $('daftarKeranjang').innerHTML = S.keranjang.length ? S.keranjang.map((x, i) => `
+  $('daftarKeranjang').innerHTML = S.keranjang.length ? S.keranjang.map((x, i) => x.curah ? `
     <div class="keranjang-item">
-      <div class="nama">${esc(x.nama)}<br><small class="rp">${rp(x.harga)} × ${x.qty} = ${rp(x.harga * x.qty)}</small></div>
-      <div class="qty"><button data-qty="${i}" data-d="-1">−</button><b>${x.qty}</b><button data-qty="${i}" data-d="1">+</button></div>
+      <div class="nama">${esc(x.nama)} <span class="label-curah">curah</span><br>
+        <small class="rp">${fmtJml(x.qty)} kg (${gram(x.qty)}) × ${rp(x.harga)}/kg = <b>${rp(subtotalItem(x))}</b></small></div>
+      <div class="qty"><button data-curah-ubah="${i}" aria-label="Ubah">✎</button><button data-curah-hapus="${i}" aria-label="Hapus">✕</button></div>
+    </div>` : `
+    <div class="keranjang-item">
+      <div class="nama">${esc(x.nama)}<br><small class="rp">${rp(x.harga)} × ${fmtJml(x.qty)} = ${rp(subtotalItem(x))}</small></div>
+      <div class="qty"><button data-qty="${i}" data-d="-1">−</button><button class="jml-ketik" data-qty-ketik="${i}" aria-label="Ketik jumlah">${fmtJml(x.qty)}</button><button data-qty="${i}" data-d="1">+</button></div>
     </div>`).join('') : '<p class="abu">Belum ada barang.</p>';
   $('totalKeranjang').textContent = rp(totalKeranjang());
 }
@@ -452,7 +847,8 @@ async function selesaikanTransaksi(metode) {
   const trx = {
     id: buatId('T'), waktu: new Date().toISOString(), kasir: S.sesi.user.username,
     metode, total, bayar, pelanggan_id: pelangganId, device_id: deviceId,
-    items: S.keranjang.map(x => ({ produk_id: x.produk_id, nama: x.nama, harga: x.harga, qty: x.qty })),
+    items: S.keranjang.map(x => Object.assign({ produk_id: x.produk_id, nama: x.nama, harga: x.harga, qty: x.qty },
+      x.curah ? { subtotal: subtotalItem(x), curah: true } : {})),
   };
   await antre('trx', trx);
   S.keranjang = [];
@@ -470,7 +866,10 @@ function teksStruk(trx) {
   if (S.usaha.alamat) out.push(tengah(S.usaha.alamat.slice(0, L)));
   if (S.usaha.hp) out.push(tengah(S.usaha.hp));
   out.push(garis, w.toLocaleDateString('id-ID') + ' ' + w.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }), 'Kasir: ' + trx.kasir, garis);
-  trx.items.forEach(it => { out.push(it.nama.slice(0, L)); out.push(kanan(`  ${it.qty} x ${fmt(it.harga)}`, fmt(it.qty * it.harga))); });
+  trx.items.forEach(it => {
+    out.push(it.nama.slice(0, L));
+    out.push(kanan(`  ${fmtJml(it.qty)}${it.curah ? ' kg' : ''} x ${fmt(it.harga)}`, fmt(subtotalItem(it))));
+  });
   out.push(garis, kanan('TOTAL', fmt(trx.total)));
   if (trx.metode === 'TUNAI') out.push(kanan('Tunai', fmt(trx.bayar)), kanan('Kembali', fmt(trx.bayar - trx.total)));
   if (trx.metode === 'QRIS') out.push(kanan('QRIS', fmt(trx.total)));
@@ -858,7 +1257,8 @@ function bukaPengaturanUsaha() {
  * ============================================================ */
 function renderStok() {
   const q = $('cariStok').value.trim().toLowerCase();
-  const list = S.produk.filter(p => !q || p.nama.toLowerCase().includes(q) || p.barcode === q)
+  const kb = kunciBarcode(q);
+  const list = S.produk.filter(p => !q || p.nama.toLowerCase().includes(q) || (kb && kunciBarcode(p.barcode) === kb))
     .sort((a, b) => (a.stok <= a.stok_min ? 0 : 1) - (b.stok <= b.stok_min ? 0 : 1) || a.nama.localeCompare(b.nama));
   const tipis = S.produk.filter(p => p.stok <= p.stok_min).length;
   let ring = `${S.produk.length} barang · ${tipis} perlu kulakan`;
@@ -868,7 +1268,7 @@ function renderStok() {
     <div class="daftar-item">
       <div class="isi"><b>${esc(p.nama)}</b><br>
         <small>Jual ${rp(p.harga_jual)}${pemilik() ? ' · modal ' + rp(p.harga_modal) : ''} · min ${p.stok_min}</small></div>
-      <span class="${p.stok <= p.stok_min ? 'stok-tipis' : ''}">${p.stok} ${esc(p.satuan)}</span>
+      <span class="${p.stok <= p.stok_min ? 'stok-tipis' : ''}">${fmtJml(p.stok)} ${esc(p.satuan)}</span>
       ${pemilik() ? `<button class="kecil" data-edit-produk="${esc(p.id)}">Ubah</button>` : ''}
     </div>`).join('') || '<p class="abu">Barang tidak ditemukan.</p>';
 }
@@ -928,17 +1328,25 @@ async function simpanKulakan() {
 function bukaOpname() {
   bukaModal(`<h3><svg class="ik" aria-hidden="true"><use href="#i-opname"/></svg> Stok opname</h3>
     <p class="kecil-teks abu">Hitung barang di rak, isi jumlah fisiknya. Barang yang dikosongkan tidak ikut diopname.</p>
-    <input id="oCari" placeholder="Cari barang">
+    <div class="baris"><input id="oCari" placeholder="Cari nama / barcode"><button class="tetap" id="oScan"><svg class="ik" aria-hidden="true"><use href="#i-kamera"/></svg> Scan</button></div>
+    <p class="kecil-teks abu" style="margin:6px 0 0">Scan barang satu per satu: setiap scan menambah hitungan fisik 1.</p>
     <div class="opname-item kecil-teks abu" style="margin-top:8px"><span>Barang</span><span>Sistem</span><span>Fisik</span></div>
     <div id="oDaftar">${S.produk.slice().sort((a, b) => a.nama.localeCompare(b.nama)).map(p => `
-      <div class="opname-item" data-nama="${esc(p.nama.toLowerCase())}"><span>${esc(p.nama)}<br><small class="abu" id="oSel-${esc(p.id)}"></small></span>
-      <span>${p.stok}</span><input type="number" inputmode="numeric" data-o="${esc(p.id)}" min="0"></div>`).join('')}</div>
+      <div class="opname-item" data-nama="${esc(p.nama.toLowerCase())}" data-kb="${esc(kunciBarcode(p.barcode))}"><span>${esc(p.nama)}<br><small class="abu" id="oSel-${esc(p.id)}"></small></span>
+      <span>${fmtJml(p.stok)}</span><input type="number" ${p.curah ? 'inputmode="decimal" step="0.001" placeholder="kg"' : 'inputmode="numeric"'} data-o="${esc(p.id)}" min="0"></div>`).join('')}</div>
     <label>Keterangan</label><input id="oKet" placeholder="mis. opname akhir bulan">
     <div class="baris" style="margin-top:12px"><button data-tutup>Batal</button><button class="utama" id="btnOk">Simpan opname</button></div>`);
   $('oCari').oninput = e => {
-    const q = e.target.value.toLowerCase();
-    $('oDaftar').querySelectorAll('.opname-item').forEach(r => r.classList.toggle('hidden', !r.dataset.nama.includes(q)));
+    const q = e.target.value.toLowerCase(), kb = kunciBarcode(q);
+    $('oDaftar').querySelectorAll('.opname-item').forEach(r => r.classList.toggle('hidden', !(r.dataset.nama.includes(q) || (kb && r.dataset.kb === kb))));
   };
+  $('oScan').onclick = () => bukaScan(p => {
+    const inp = $('oDaftar').querySelector(`input[data-o="${CSS.escape(p.id)}"]`);
+    if (!inp) return;
+    inp.value = (Number(inp.value) || 0) + 1;
+    inp.dispatchEvent(new Event('input'));
+    inp.closest('.opname-item').classList.remove('hidden');
+  });
   $('oDaftar').querySelectorAll('input').forEach(inp => inp.oninput = e => {
     const p = produkById(e.target.dataset.o);
     const v = e.target.value === '' ? null : Number(e.target.value) - p.stok;
@@ -1015,45 +1423,40 @@ function bukaBayarUtang(id) {
 }
 
 /* ---- Produk (pemilik, perlu internet) ---- */
-function bukaProduk(id) {
-  const p = id ? produkById(id) : { nama: '', barcode: '', kategori: '', satuan: 'pcs', harga_jual: '', stok_min: 0 };
+function bukaProduk(id, barcodeAwal) {
+  const p = Object.assign({}, id ? produkById(id) : { nama: '', barcode: '', kategori: '', satuan: 'pcs', harga_jual: '', stok_min: 0 });
+  if (barcodeAwal) p.barcode = normBarcode(barcodeAwal);
   bukaModal(`<h3>${id ? 'Ubah produk' : 'Produk baru'}</h3>
     <label>Nama</label><input id="fNama" value="${esc(p.nama)}">
-    <label>Barcode</label><div class="baris"><input id="fBarcode" value="${esc(p.barcode)}" inputmode="numeric"><button class="tetap" id="fScan"><svg class="ik" aria-hidden="true"><use href="#i-kamera"/></svg></button></div>
+    <label>Barcode</label><div class="baris"><input id="fBarcode" type="text" value="${esc(p.barcode)}" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="mis. 0896860…"><button class="tetap" id="fScan"><svg class="ik" aria-hidden="true"><use href="#i-kamera"/></svg></button></div>
     <div class="baris"><div><label>Kategori</label><input id="fKat" value="${esc(p.kategori)}"></div><div><label>Satuan</label><input id="fSat" value="${esc(p.satuan)}"></div></div>
     <div class="baris"><div><label>Harga jual</label><input id="fHarga" type="number" inputmode="numeric" value="${p.harga_jual}"></div>
       <div><label>Stok minimum</label><input id="fMin" type="number" inputmode="numeric" value="${p.stok_min}"></div></div>
-    ${id ? `<p class="kecil-teks abu">Stok ${p.stok} · modal rata-rata ${rp(p.harga_modal)}. Stok & modal berubah lewat <b>Barang masuk</b> atau <b>Stok opname</b> agar pembukuan tetap benar.</p>`
+    ${id ? `<p class="kecil-teks abu">Stok ${fmtJml(p.stok)} · modal rata-rata ${rp(p.harga_modal)}. Stok & modal berubah lewat <b>Barang masuk</b> atau <b>Stok opname</b> agar pembukuan tetap benar.</p>`
       : '<p class="kecil-teks abu">Stok awal 0. Setelah disimpan, catat lewat <b>Barang masuk</b>.</p>'}
+    <label style="display:flex;gap:10px;align-items:flex-start;background:#faf5ff;border-radius:12px;padding:10px;color:var(--teks)">
+      <input type="checkbox" id="fCurah" style="width:20px;height:20px;margin:0;accent-color:#9333ea" ${p.curah ? 'checked' : ''}>
+      <span><b>Barang curah (dijual per kg)</b><br><span class="kecil-teks abu">Harga jual diisi per kg. Di kasir bisa dijual sesuai uang (mis. Rp10.000) atau sesuai berat.</span></span></label>
     <label><input type="checkbox" id="fAktif" style="width:auto" ${id ? '' : 'checked'} ${p.id ? 'checked' : ''}> Aktif dijual</label>
     <div class="baris" style="margin-top:14px"><button data-tutup>Batal</button><button class="utama" id="btnOk">Simpan</button></div>`);
   $('fScan').onclick = () => {
-    if (!('BarcodeDetector' in window)) return toast('Scan bawaan tidak didukung');
     // scan bebas (barcode belum terdaftar)
     bukaScanBebas(kode => { $('fBarcode').value = kode; });
   };
   $('btnOk').onclick = async () => {
     if (!navigator.onLine) return toast('Menyimpan produk butuh internet');
     const data = { id: id || '', nama: $('fNama').value.trim(), barcode: $('fBarcode').value.trim(), kategori: $('fKat').value.trim(),
-      satuan: $('fSat').value.trim() || 'pcs', harga_jual: Number($('fHarga').value), stok_min: Number($('fMin').value) || 0, aktif: $('fAktif').checked };
+      satuan: $('fCurah').checked ? 'kg' : ($('fSat').value.trim() || 'pcs'), curah: $('fCurah').checked, harga_jual: Number($('fHarga').value), stok_min: Number($('fMin').value) || 0, aktif: $('fAktif').checked };
     if (!data.nama || !(data.harga_jual > 0)) return toast('Nama dan harga jual wajib diisi');
+    data.barcode = normBarcode(data.barcode);
+    const dobel = data.barcode && S.produk.find(x => x.id !== id && x.barcode && kunciBarcode(x.barcode) === kunciBarcode(data.barcode));
+    if (dobel) return toast(`Barcode ini sudah dipakai untuk ${dobel.nama}`, 3500);
     $('btnOk').disabled = true;
     try { await denganLoading('Menyimpan produk…', () => api('simpanProduk', data)); tutupModal(); toast('Produk disimpan'); sinkron(true); }
     catch (e) { toast(e.message); $('btnOk').disabled = false; }
   };
 }
-async function bukaScanBebas(onKode) {
-  $('modalScan').classList.remove('hidden');
-  try {
-    streamKamera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-    const v = $('video'); v.srcObject = streamKamera; await v.play();
-    const det = new BarcodeDetector();
-    loopScan = setInterval(async () => {
-      const h = v.videoWidth ? await det.detect(v).catch(() => []) : [];
-      if (h.length) { onKode(h[0].rawValue); tutupScan(); }
-    }, 250);
-  } catch (e) { toast(e.message); tutupScan(); }
-}
+function bukaScanBebas(onKode) { return bukaScan(onKode, { bebas: true }); }
 
 /* ---- Riwayat stok (perlu internet) ---- */
 async function bukaRiwayat() {
@@ -1577,11 +1980,15 @@ function pasangEvent() {
     if (e.key !== 'Enter') return;
     const q = e.target.value.trim(), ql = q.toLowerCase();
     const cocok = S.produk.filter(x => x.nama.toLowerCase().includes(ql));
-    const p = S.produk.find(x => x.barcode && x.barcode === q) || (cocok.length === 1 ? cocok[0] : null);
+    const p = cariBarcode(q) || (cocok.length === 1 ? cocok[0] : null);
     if (p) { tambahKeKeranjang(p.id); e.target.value = ''; renderProduk(); }
+    else if (miripBarcode(q)) { e.target.value = ''; renderProduk(); barcodeTakDikenal(q, x => tambahKeKeranjang(x.id)); }
   });
   $('btnScan').onclick = () => bukaScan(p => tambahKeKeranjang(p.id));
   $('btnTutupScan').onclick = tutupScan;
+  $('btnSenter').onclick = nyalakanSenter;
+  $('btnScanManual').onclick = kirimScanManual;
+  $('scanManual').addEventListener('keydown', e => { if (e.key === 'Enter') kirimScanManual(); });
   $('btnKosongkan').onclick = () => { S.keranjang = []; renderKeranjang(); };
   document.querySelectorAll('[data-bayar]').forEach(b => b.onclick = () => bukaBayar(b.dataset.bayar));
 
@@ -1624,6 +2031,9 @@ function pasangEvent() {
     if (!t) return;
     const d = t.dataset;
     if (d.produk) tambahKeKeranjang(d.produk);
+    else if (d.qtyKetik !== undefined) ketikJumlah(Number(d.qtyKetik));
+    else if (d.curahUbah !== undefined) { const x = S.keranjang[Number(d.curahUbah)]; const p = produkById(x.produk_id); if (p) bukaCurah(p, Number(d.curahUbah)); }
+    else if (d.curahHapus !== undefined) { S.keranjang.splice(Number(d.curahHapus), 1); renderKeranjang(); }
     else if (d.qty !== undefined) {
       const x = S.keranjang[Number(d.qty)];
       x.qty += Number(d.d);
@@ -1651,6 +2061,9 @@ function pasangEvent() {
   window.addEventListener('online', () => sinkron(true));
   window.addEventListener('offline', renderStatus);
   setInterval(() => sinkron(), 60000);
+  // Data selalu terbaru tanpa muat ulang: tanya versi data tiap 30 detik & saat aplikasi dibuka kembali
+  setInterval(cekPerubahan, 30000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') cekPerubahan(); });
 }
 
 /** Putar ulang animasi logo S (dua lengkung bertemu, atap turun) di layar masuk */

@@ -267,6 +267,23 @@
   #layarLogin .logo-anim { filter: drop-shadow(0 8px 14px rgba(124,58,237,.25)); }
   html:not(.pakai-logo-kustom) header .logo-kecil { border: 0; box-shadow: none; border-radius: 0; filter: drop-shadow(0 2px 4px rgba(46,16,101,.3)); }
 
+  /* ---------- Pemindai barcode ---------- */
+  .layar-scan { position: relative; border-radius: 14px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; }
+  .layar-scan video { width: 100%; height: 100%; object-fit: cover; border-radius: 0; display: block; }
+  .bingkai-scan { position: absolute; left: 8%; right: 8%; top: 28%; bottom: 28%; border: 3px solid rgba(255,255,255,.9); border-radius: 14px;
+    box-shadow: 0 0 0 999px rgba(15,23,42,.35); transition: border-color .15s, box-shadow .15s; }
+  .bingkai-scan i { position: absolute; left: 5%; right: 5%; height: 2px; top: 50%; background: #f43f5e; box-shadow: 0 0 8px #f43f5e; animation: garisScan 1.6s ease-in-out infinite alternate; }
+  .bingkai-scan.sukses { border-color: #22c55e; box-shadow: 0 0 0 999px rgba(34,197,94,.25); }
+  .bingkai-scan.sukses i { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+  @keyframes garisScan { from { top: 12%; } to { top: 88%; } }
+  #btnSenter.aktif { background: #fde68a; color: #78350f; }
+
+  /* ---------- Barang curah ---------- */
+  .label-curah { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; background: #fef3c7; color: #92400e; border-radius: 99px; padding: 1px 7px; vertical-align: 2px; }
+  .produk .rp small { font-size: 11px; color: var(--abu); }
+  .jml-ketik { min-width: 40px; padding: 4px 8px; background: #fff; border: 1px solid #ead7f7; font-weight: 700; }
+  .chip.aktif, [data-mode].aktif { background: #7c3aed; color: #fff; font-weight: 700; }
+
   @media print {
     @page { size: A4; margin: 15mm; }
     body { background: #fff; }
@@ -481,10 +498,13 @@
 
 <div id="modal" class="modal hidden"><div class="isi-modal" id="isiModal"></div></div>
 <div id="modalScan" class="modal hidden"><div class="isi-modal">
-  <h3>Scan barcode</h3>
-  <video id="video" playsinline muted></video>
-  <p class="kecil-teks abu">Arahkan kamera ke barcode. Bisa scan beberapa barang berturut-turut.</p>
-  <button id="btnTutupScan" style="width:100%">Selesai</button>
+  <div class="baris" style="margin-bottom:10px"><h3 style="margin:0">Scan barcode</h3>
+    <button class="tetap kecil hidden" id="btnSenter" aria-label="Nyalakan senter">Senter</button></div>
+  <div class="layar-scan"><video id="video" playsinline muted></video><div class="bingkai-scan"><i></i></div></div>
+  <p class="kecil-teks abu" id="infoScan" style="margin:8px 0">Menyalakan kamera…</p>
+  <div class="baris"><input id="scanManual" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Atau ketik barcode lalu Enter">
+    <button class="tetap" id="btnScanManual">OK</button></div>
+  <button id="btnTutupScan" style="width:100%;margin-top:10px">Selesai</button>
 </div></div>
 
 <script src="app.js"></script>
