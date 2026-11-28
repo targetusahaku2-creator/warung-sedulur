@@ -1,6 +1,6 @@
 // Service worker: menyimpan tampilan aplikasi agar bisa dibuka tanpa internet.
 // Naikkan VERSI setiap kali file aplikasi diubah, supaya HP mengambil versi baru.
-const VERSI = 'warung-sedulur-v16';
+const VERSI = 'warung-sedulur-v21';
 const FILE = ['./', './index.html', './app.js', './manifest.json', './icon-192.png', './icon-512.png', './logo.svg', './logo-ikon.svg', './logo-putih.svg', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {

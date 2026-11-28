@@ -374,6 +374,8 @@
   .saran-tanya button { flex-shrink: 0; font-size: 12.5px; padding: 6px 12px; border-radius: 99px; background: #faf5ff; color: #581c87; border: 1px solid #f3e8ff; }
   .jawab-ai { margin-top: 12px; background: #faf5ff; border-radius: 16px; padding: 12px 14px; white-space: pre-wrap; line-height: 1.5; font-size: 14px; }
   .jawab-ai .baris { margin-top: 8px; }
+  #btnBacakan.memuat { opacity: .7; }
+  #btnBacakan.memutar { background: #2e1065; color: #fff; }
   .kerangka { background: linear-gradient(90deg, #f3e8ff 25%, #faf5ff 50%, #f3e8ff 75%); background-size: 200% 100%; animation: kilau 1.2s linear infinite; border-radius: 12px; }
   @keyframes kilau { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
@@ -392,6 +394,28 @@
   .hasil-suara input { width: 22px; height: 22px; accent-color: #7c3aed; flex-shrink: 0; }
   .hasil-suara .isi { flex: 1; min-width: 0; }
   .hasil-suara .isi small { display: block; color: var(--abu); font-size: 12px; }
+
+
+  /* Kartu Beranda berwarna: warna di pojok kiri atas, memudar ke putih */
+  /* ===== Palet Beranda yang selaras =====
+     Tulisan gelap: ungu tua tema (#2e1065). Tiap kartu memakai satu keluarga warna untuk isinya.
+     Ungu muda = kartu omzet (selaras tema), emas = peringatan kulakan, pink tua = angka yang perlu perhatian. */
+  .kartu.warna-omzet { background: linear-gradient(160deg, #E9DCFF 0%, #F1E8FF 55%, #FBF8FF 100%); box-shadow: 0 0 0 1px #e4d4ff inset, 0 8px 22px rgba(109,40,217,.10); color: #2e1065; }
+  .kartu.warna-omzet .tiga-angka div { background: rgba(255,255,255,.66); }
+  .kartu.warna-omzet small.abu, .kartu.warna-omzet .tiga-angka small { color: #6d28d9; }
+  .kartu.warna-omzet .naik { background: #fff; color: #15803d; }
+  .kartu.warna-omzet .turun { background: #fff; color: #be185d; }
+  .kartu.warna-emas { background: linear-gradient(160deg, #F5C518 0%, #F5C518 45%, #FADB6B 80%, #FFF3CC 100%); color: #2e1065; box-shadow: 0 8px 22px rgba(180,130,0,.20); }
+  .kartu.warna-emas .kepala-kartu h4, .kartu.warna-emas .baris-daftar b { color: #2e1065; }
+  .kartu.warna-emas .tautan { color: #2e1065; text-decoration: underline; text-underline-offset: 3px; }
+  .kartu.warna-emas .baris-daftar { border-top-color: rgba(46,16,101,.12); }
+  .kartu.warna-emas .ubin-kecil { background: rgba(255,255,255,.6) !important; color: #7A5600 !important; }
+  .kartu.warna-emas .pil-merah { background: #fff; color: #9A5B00; }
+  /* kasbon & lain: angka uang yang perlu perhatian memakai pink tua tema, bukan merah lain */
+  #tabBeranda .utang { color: #be185d; }
+  #tabBeranda .baris-daftar .ubin-kecil[style*="fce7f3"] { color: #be185d !important; }
+  .kartu.kartu-ai { background: linear-gradient(160deg, #f1e8ff 0%, #fff 60%); box-shadow: 0 0 0 1px #e9d5ff inset, var(--bayang); }
+  .kepala-kartu h4 .ik { margin-right: 4px; }
 
   @media print {
     @page { size: A4; margin: 15mm; }
@@ -464,7 +488,7 @@
     <div id="tabBeranda" class="tab hidden">
       <div id="isiBeranda"></div>
       <div class="kartu kartu-ai khusus-pemilik">
-        <div class="baris" style="margin-bottom:8px"><b>Tanya asisten AI</b><span class="tetap label-ai">Gemini</span></div>
+        <div class="baris" style="margin-bottom:8px"><b>Tanya asisten AI</b></div>
         <div class="saran-tanya" id="saranTanya"></div>
         <div class="baris-tanya">
           <input id="inTanya" placeholder="Mis. barang apa yang perlu dikulak?" autocomplete="off">

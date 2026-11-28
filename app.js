@@ -2080,8 +2080,8 @@ function grafikTujuhHari(data) {
   const bar = data.map((x, i) => {
     const h = Math.max(4, Math.round(x.omzet / maks * 50));
     const akhir = i === data.length - 1;
-    return `<rect x="${i * 18 + 2}" y="${56 - h}" width="12" height="${h}" rx="4" fill="${akhir ? '#7c3aed' : '#ddd6fe'}"><title>${tglIndo(x.tanggal)}: ${rp(x.omzet)}</title></rect>
-      <text x="${i * 18 + 8}" y="69" text-anchor="middle" font-size="8" fill="#7c6f8a">${hari[new Date(x.tanggal + 'T00:00:00').getDay()]}</text>`;
+    return `<rect x="${i * 18 + 2}" y="${56 - h}" width="12" height="${h}" rx="4" fill="${akhir ? '#7c3aed' : '#d8c7fb'}"><title>${tglIndo(x.tanggal)}: ${rp(x.omzet)}</title></rect>
+      <text x="${i * 18 + 8}" y="69" text-anchor="middle" font-size="8" fill="#6d28d9">${hari[new Date(x.tanggal + 'T00:00:00').getDay()]}</text>`;
   }).join('');
   return `<svg width="128" height="72" viewBox="0 0 128 72" role="img" aria-label="Omzet 7 hari terakhir">${bar}</svg>`;
 }
@@ -2103,11 +2103,11 @@ function renderBeranda() {
       <span class="isi"><b>${esc(x.nama)}</b><small>${x.hari ? 'kasbon tertua ' + x.hari + ' hari' : 'kasbon baru'}</small></span>
       <b class="rp">${rp(x.saldo)}</b>${x.hp ? `<button class="tombol-bulat" style="width:38px;height:38px;border-radius:12px" data-tagih="${esc(x.id)}" aria-label="Ingatkan ${esc(x.nama)} lewat WhatsApp"><svg class="ik" aria-hidden="true"><use href="#i-chat"/></svg></button>` : ''}</div>`).join('');
   $('isiBeranda').innerHTML = `
-    <div class="kartu kartu-omzet">
+    <div class="kartu kartu-omzet warna-omzet">
       <div class="atas"><div><small class="abu" title="${tglIndo(B.tanggal)}">Omzet hari ini</small><div class="besar rp">${rp(B.omzet)}</div>${pil}</div>${grafikTujuhHari(B.tujuh_hari || [])}</div>
       <div class="tiga-angka"><div><small>Laba kotor</small><b class="rp">${rp(B.laba)}</b></div><div><small>Transaksi</small><b>${fmt(B.trx)}</b></div><div><small>Kas di laci</small><b class="rp">${rp(B.kas)}</b></div></div>
     </div>
-    <div class="kartu"><div class="kepala-kartu"><h4>Perlu kulakan</h4><button class="tautan" data-ke-tab="tabStok">Buka stok</button></div>
+    <div class="kartu ${kulak ? 'warna-emas' : ''}"><div class="kepala-kartu"><h4>${kulak ? '<svg class="ik" aria-hidden="true"><use href="#i-rusak"/></svg>' : ''}Perlu kulakan</h4><button class="tautan" data-ke-tab="tabStok">Buka stok</button></div>
       ${kulak || '<p class="abu kecil-teks">Semua stok masih aman.</p>'}</div>
     <div class="kartu"><div class="kepala-kartu"><h4>Kasbon perlu ditagih</h4><b class="rp utang">${rp(B.kasbon_total || 0)}</b></div>
       ${kasbon || '<p class="abu kecil-teks">Tidak ada kasbon. Mantap!</p>'}
@@ -2147,15 +2147,50 @@ function dengar(onSela) {
 }
 function berhentiDengar() { try { S.pengenal && S.pengenal.stop(); } catch (e) { /* sudah berhenti */ } }
 
-/** Ucapkan teks (jawaban AI / total) memakai suara bahasa Indonesia bawaan HP */
-function ucapkan(teks) {
-  if (!('speechSynthesis' in window)) return toast('HP ini tidak bisa membacakan teks');
-  speechSynthesis.cancel();
+/** Bacakan teks dengan suara pria. Utama: suara Gemini (server); cadangan: suara bawaan HP dibuat lebih rendah. */
+let pemutar = null;
+function hentikanSuara() {
+  if (pemutar) { pemutar.pause(); pemutar = null; }
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+function pcmKeWav(b64, rate) {   // bila server mengirim PCM mentah (audio/L16), bungkus jadi WAV
+  const pcm = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const buf = new ArrayBuffer(44 + pcm.length), v = new DataView(buf);
+  const tulis = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  tulis(0, 'RIFF'); v.setUint32(4, 36 + pcm.length, true); tulis(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  tulis(36, 'data'); v.setUint32(40, pcm.length, true); new Uint8Array(buf, 44).set(pcm);
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+async function ucapkan(teks, tombol) {
+  hentikanSuara();
+  const selesai = () => { if (tombol) { tombol.classList.remove('memutar', 'memuat'); tombol.innerHTML = tombol.dataset.label; } };
+  if (tombol) { tombol.dataset.label = tombol.dataset.label || tombol.innerHTML; tombol.classList.add('memuat'); tombol.textContent = 'Menyiapkan suara…'; }
+  if (S.usaha.ai_aktif && navigator.onLine) {
+    try {
+      const r = await api('bacakanAi', { teks });
+      const rate = Number((/rate=(\d+)/.exec(r.mime || '') || [])[1]) || 24000;
+      const src = /L16|pcm/i.test(r.mime) ? pcmKeWav(r.audio, rate) : 'data:' + (r.mime || 'audio/wav') + ';base64,' + r.audio;
+      pemutar = new Audio(src);
+      pemutar.onended = pemutar.onerror = () => { pemutar = null; selesai(); };
+      await pemutar.play();
+      if (tombol) { tombol.classList.remove('memuat'); tombol.classList.add('memutar'); tombol.innerHTML = '<svg class="ik" aria-hidden="true"><use href="#i-suara"/></svg> Hentikan'; }
+      return;
+    } catch (e) {
+      if (e.sesiHabis) { selesai(); return keluar(true); }
+      toast('Suara AI tidak tersedia (' + e.message + '). Memakai suara HP.', 3500);
+    }
+  }
+  if (!('speechSynthesis' in window)) { selesai(); return toast('HP ini tidak bisa membacakan teks'); }
   const u = new SpeechSynthesisUtterance(teks.replace(/Rp\s?([\d.]+)/g, (_, n) => n.replace(/\./g, '') + ' rupiah'));
-  u.lang = 'id-ID';
-  const v = speechSynthesis.getVoices().find(x => /^id/i.test(x.lang));
-  if (v) u.voice = v;
+  u.lang = 'id-ID'; u.rate = 0.95;
+  const id = speechSynthesis.getVoices().filter(x => /^id|indones/i.test(x.lang + ' ' + x.name));
+  const pria = id.find(x => /male|pria|laki|ardi|putra|wira/i.test(x.name) && !/female/i.test(x.name));
+  if (pria) u.voice = pria; else { if (id[0]) u.voice = id[0]; u.pitch = 0.7; }   // tanpa suara pria: rendahkan nada
+  u.onend = u.onerror = selesai;
   speechSynthesis.speak(u);
+  if (tombol) { tombol.classList.remove('memuat'); tombol.classList.add('memutar'); tombol.innerHTML = '<svg class="ik" aria-hidden="true"><use href="#i-suara"/></svg> Hentikan'; }
 }
 
 /* ---------- Pembaca pesanan lokal (cadangan bila offline / AI belum aktif) ---------- */
@@ -2349,7 +2384,7 @@ async function tanyaAi(pertanyaan) {
     S.jawabTerakhir = r.jawaban;
     $('jawabAi').innerHTML = `<div class="jawab-ai"><b>${esc(q)}</b>\n\n${esc(r.jawaban)}
       <div class="baris"><button class="kecil tetap" id="btnBacakan"><svg class="ik" aria-hidden="true"><use href="#i-suara"/></svg> Bacakan</button><span class="kecil-teks abu" style="text-align:right">Jawaban AI bisa keliru, cek angka di laporan.</span></div></div>`;
-    $('btnBacakan').onclick = () => ucapkan(S.jawabTerakhir);
+    $('btnBacakan').onclick = e => { const t = e.currentTarget; if (t.classList.contains('memutar')) { hentikanSuara(); t.classList.remove('memutar'); t.innerHTML = t.dataset.label; } else if (!t.classList.contains('memuat')) ucapkan(S.jawabTerakhir, t); };
   } catch (e) {
     if (e.sesiHabis) return keluar(true);
     $('jawabAi').innerHTML = `<div class="jawab-ai utang">${esc(e.message)}</div>`;
