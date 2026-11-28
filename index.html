@@ -284,6 +284,115 @@
   .jml-ketik { min-width: 40px; padding: 4px 8px; background: #fff; border: 1px solid #ead7f7; font-weight: 700; }
   .chip.aktif, [data-mode].aktif { background: #7c3aed; color: #fff; font-weight: 700; }
 
+
+  /* ============ TAMPILAN BARU: kasir, keranjang melayang, beranda, suara ============ */
+  .judul-head { flex: 1; min-width: 0; }
+  .judul-head small { display: block; font-size: 12px; opacity: .85; }
+  .judul-head h1 { margin: 0; }
+  .tombol-bulat { width: 48px; height: 48px; padding: 0; border-radius: 16px; display: grid; place-items: center; background: #f3e8ff; color: #6d28d9; flex-shrink: 0; }
+  .tombol-bulat .ik { width: 22px; height: 22px; margin: 0; }
+  .tombol-bulat.gelap, button.gelap { background: #2e1065; color: #fff; }
+  button.garis { background: #fff; border: 1.5px solid #ddd6fe; color: #581c87; }
+  .cari-kasir { display: flex; gap: 8px; align-items: center; }
+  .kotak-cari { flex: 1; display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 16px; padding: 0 14px; height: 48px; margin: 0; box-shadow: 0 8px 24px rgba(109,40,217,.12); color: var(--abu); }
+  .kotak-cari input { border: 0; padding: 0; height: 100%; background: transparent; box-shadow: none !important; font-size: 15px; color: var(--teks); }
+  .chips-geser { display: flex; gap: 8px; overflow-x: auto; padding: 14px 2px 4px; scrollbar-width: none; }
+  .chips-geser::-webkit-scrollbar { display: none; }
+  .chips-geser button { flex-shrink: 0; border-radius: 99px; padding: 8px 14px; font-size: 13px; font-weight: 600; background: #f3e8ff; color: #581c87; }
+  .chips-geser button.aktif { background: #2e1065; color: #fff; }
+  .grid-produk { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 10px; }
+  #tabKasir.ada-bar { padding-bottom: 76px; }
+  .produk { position: relative; padding: 10px; border-radius: 20px; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+  .produk .ubin { height: 74px; border-radius: 14px; display: grid; place-items: center; font-size: 25px; font-weight: 800; letter-spacing: -.5px; position: relative; }
+  .produk .lencana { position: absolute; left: 7px; top: 7px; font-size: 10px; font-weight: 700; border-radius: 99px; padding: 2px 8px; }
+  .lencana.laris { background: #6d28d9; color: #fff; }
+  .lencana.tipis { background: #fee2e2; color: #b91c1c; }
+  .lencana.curah { background: #fef3c7; color: #92400e; }
+  .produk .di-keranjang { position: absolute; right: 7px; top: 7px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #6d28d9; color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+  .produk b { min-height: 2.5em; font-size: 13.5px; margin: 0 2px; }
+  .produk .bawah { display: flex; align-items: flex-end; justify-content: space-between; gap: 4px; margin: 0 2px; }
+  .produk .harga { font-size: 14.5px; font-weight: 800; color: #6d28d9; }
+  .produk .plus-kecil { width: 32px; height: 32px; border-radius: 11px; background: #f3e8ff; color: #6d28d9; display: grid; place-items: center; flex-shrink: 0; }
+  .produk .plus-kecil .ik { width: 18px; height: 18px; margin: 0; stroke-width: 2.4; }
+  .produk.dipilih { box-shadow: 0 0 0 2px #c4b5fd, 0 3px 12px rgba(147,51,234,.08); }
+  .kosong { text-align: center; padding: 30px 10px; color: var(--abu); grid-column: 1 / -1; }
+
+  .bar-keranjang { position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 6; max-width: 676px; margin: 0 auto;
+    height: 60px; border-radius: 20px; background: #2e1065; color: #fff; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 12px; text-align: left;
+    box-shadow: 0 14px 30px rgba(46,16,101,.35); }
+  .bar-keranjang.goyang { animation: goyang .35s ease; }
+  @keyframes goyang { 0% { transform: scale(1); } 40% { transform: scale(1.04); } 100% { transform: scale(1); } }
+  .ikon-bar { position: relative; width: 38px; height: 38px; border-radius: 12px; background: rgba(255,255,255,.12); display: grid; place-items: center; }
+  .ikon-bar .ik { width: 21px; height: 21px; margin: 0; }
+  .ikon-bar i { position: absolute; right: -6px; top: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #ec4899; font-size: 11px; font-weight: 800; font-style: normal; display: grid; place-items: center; }
+  .teks-bar { flex: 1; min-width: 0; }
+  .teks-bar small { display: block; font-size: 11px; opacity: .75; }
+  .teks-bar b { display: block; font-size: 18px; }
+  .aksi-bar { height: 44px; border-radius: 14px; background: linear-gradient(135deg, #ec4899, #8b5cf6); padding: 0 16px; display: flex; align-items: center; gap: 6px; font-weight: 700; }
+  .aksi-bar .ik { margin: 0; }
+
+  .lembar { position: fixed; inset: 0; z-index: 15; background: rgba(46,16,101,.38); backdrop-filter: blur(3px); display: flex; align-items: flex-end; justify-content: center; }
+  .isi-lembar { background: #fff; width: 100%; max-width: 700px; max-height: 88vh; overflow-y: auto; border-radius: 28px 28px 0 0; padding: 6px 18px calc(18px + env(safe-area-inset-bottom)); animation: naik .25s ease; }
+  .pegangan { display: block; width: 100%; background: none; padding: 6px 0 4px; }
+  .pegangan i { display: block; width: 44px; height: 5px; border-radius: 99px; background: #e9d5ff; margin: 0 auto; }
+  .kepala-lembar { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .kepala-lembar h3 { flex: 1; margin: 0; font-size: 20px; }
+  .kepala-lembar .tombol-bulat { width: 40px; height: 40px; border-radius: 12px; }
+  .keranjang-item { gap: 12px; padding: 10px 0; border-bottom: 1px solid #f3e8ff; }
+  .keranjang-item .ubin-kecil { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; font-size: 15px; flex-shrink: 0; }
+  .keranjang-item .nama b { font-size: 14px; }
+  .keranjang-item .qty { background: #f3e8ff; border-radius: 12px; padding: 3px; gap: 4px; }
+  .keranjang-item .qty button { width: 30px; height: 30px; padding: 0; border-radius: 9px; background: #fff; color: #6d28d9; font-weight: 700; }
+  .keranjang-item .qty button[data-d="1"] { background: #6d28d9; color: #fff; }
+  .keranjang-item .qty .jml-ketik { width: auto; min-width: 34px; border: 0; background: transparent; color: var(--teks); }
+  .kotak-total { display: flex; justify-content: space-between; align-items: baseline; background: #faf5ff; border-radius: 18px; padding: 14px 16px; margin: 14px 0 12px; font-weight: 700; }
+  .kotak-total .rp { font-size: 26px; font-weight: 800; color: #6d28d9; }
+  .tombol-bayar button { height: 58px; border-radius: 16px; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; }
+  .tombol-bayar button .ik { margin: 0; }
+
+  /* Beranda */
+  .kartu-omzet { position: relative; }
+  .kartu-omzet .atas { display: flex; justify-content: space-between; gap: 10px; }
+  .kartu-omzet .besar { font-size: 28px; font-weight: 800; letter-spacing: -.6px; }
+  .naik, .turun { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; border-radius: 99px; padding: 2px 8px; }
+  .naik { color: #15803d; background: #dcfce7; } .turun { color: #b91c1c; background: #fee2e2; }
+  .tiga-angka { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+  .tiga-angka div { background: #faf5ff; border-radius: 14px; padding: 10px; min-width: 0; }
+  .tiga-angka small { display: block; font-size: 11px; color: var(--abu); }
+  .tiga-angka b { font-size: 15px; }
+  .baris-daftar { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid #f5f0fb; }
+  .baris-daftar .isi { flex: 1; min-width: 0; }
+  .baris-daftar .isi small { display: block; color: var(--abu); font-size: 12px; }
+  .pil-merah { font-size: 12px; font-weight: 700; color: #b91c1c; background: #fee2e2; border-radius: 99px; padding: 3px 9px; white-space: nowrap; }
+  .kepala-kartu { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .kepala-kartu h4 { margin: 0; font-size: 15px; }
+  .tautan { background: none; padding: 4px 0; color: #6d28d9; font-weight: 700; font-size: 13px; }
+  .label-ai { font-size: 11px; font-weight: 700; background: linear-gradient(135deg,#ec4899,#8b5cf6); color: #fff; border-radius: 99px; padding: 3px 9px; }
+  .baris-tanya { display: flex; gap: 8px; align-items: center; }
+  .baris-tanya input { height: 48px; border-radius: 16px; }
+  .saran-tanya { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 10px; scrollbar-width: none; }
+  .saran-tanya button { flex-shrink: 0; font-size: 12.5px; padding: 6px 12px; border-radius: 99px; background: #faf5ff; color: #581c87; border: 1px solid #f3e8ff; }
+  .jawab-ai { margin-top: 12px; background: #faf5ff; border-radius: 16px; padding: 12px 14px; white-space: pre-wrap; line-height: 1.5; font-size: 14px; }
+  .jawab-ai .baris { margin-top: 8px; }
+  .kerangka { background: linear-gradient(90deg, #f3e8ff 25%, #faf5ff 50%, #f3e8ff 75%); background-size: 200% 100%; animation: kilau 1.2s linear infinite; border-radius: 12px; }
+  @keyframes kilau { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+  /* Suara */
+  .gelombang { display: flex; align-items: center; justify-content: center; gap: 5px; height: 64px; margin: 6px 0 10px; }
+  .gelombang i { width: 6px; height: 14px; border-radius: 3px; background: linear-gradient(#ec4899, #7c3aed); }
+  .gelombang.dengar i { animation: gelombang 0.9s ease-in-out infinite; }
+  .gelombang i:nth-child(2) { animation-delay: .1s; } .gelombang i:nth-child(3) { animation-delay: .2s; }
+  .gelombang i:nth-child(4) { animation-delay: .3s; } .gelombang i:nth-child(5) { animation-delay: .4s; }
+  @keyframes gelombang { 0%, 100% { height: 14px; } 50% { height: 52px; } }
+  .tombol-mik { width: 72px; height: 72px; border-radius: 50%; margin: 0 auto; display: grid; place-items: center; background: linear-gradient(135deg,#ec4899,#7c3aed); color: #fff; box-shadow: 0 10px 24px rgba(124,58,237,.35); }
+  .tombol-mik .ik { width: 32px; height: 32px; margin: 0; }
+  .tombol-mik.dengar { animation: denyut 1.4s ease-out infinite; }
+  @keyframes denyut { 0% { box-shadow: 0 0 0 0 rgba(236,72,153,.45); } 100% { box-shadow: 0 0 0 22px rgba(236,72,153,0); } }
+  .hasil-suara { display: flex; align-items: center; gap: 10px; padding: 9px 0; margin: 0; border-bottom: 1px solid #f3e8ff; color: var(--teks); font-size: 15px; }
+  .hasil-suara input { width: 22px; height: 22px; accent-color: #7c3aed; flex-shrink: 0; }
+  .hasil-suara .isi { flex: 1; min-width: 0; }
+  .hasil-suara .isi small { display: block; color: var(--abu); font-size: 12px; }
+
   @media print {
     @page { size: A4; margin: 15mm; }
     body { background: #fff; }
@@ -297,7 +406,7 @@
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-kasir" viewBox="0 0 24 24"><path d="M3 4h2l2.3 10.6a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 1.9-1.4L21 8H6.1"/><circle cx="10" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></symbol><symbol id="i-pelanggan" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16.2 14.1A5 5 0 0 1 21.5 19"/></symbol><symbol id="i-stok" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></symbol><symbol id="i-buku" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8.5 16.5v-3M12 16.5V9M15.5 16.5v-5"/></symbol><symbol id="i-atur" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol><symbol id="i-kamera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol><symbol id="i-masuk" viewBox="0 0 24 24"><path d="M12 3v9M8.5 8.5L12 12l3.5-3.5"/><path d="M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/><path d="M4 14h4l1.5 2.5h5L16 14h4"/></symbol><symbol id="i-opname" viewBox="0 0 24 24"><path d="M9 3h6v3H9z"/><path d="M7 4.5H5.5v16.5h13V4.5H17"/><path d="M9 13.5l2 2 4-4"/></symbol><symbol id="i-rusak" viewBox="0 0 24 24"><path d="M12 4L2.8 19.5h18.4z"/><path d="M12 10v4M12 17h.01"/></symbol><symbol id="i-truk" viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></symbol><symbol id="i-riwayat" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol><symbol id="i-tambah" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8.5v7M8.5 12h7"/></symbol><symbol id="i-biaya" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol><symbol id="i-dompet" viewBox="0 0 24 24"><path d="M18 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2"/><path d="M18 5v4M16 14.5h.01"/></symbol><symbol id="i-koin" viewBox="0 0 24 24"><circle cx="9" cy="9" r="5"/><path d="M14.4 10a5 5 0 1 1-4.4 4.4"/></symbol><symbol id="i-pindah" viewBox="0 0 24 24"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></symbol><symbol id="i-peralatan" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="1.5"/><path d="M6 10h12M9 6v2M9 13v3"/></symbol><symbol id="i-uang" viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="11" rx="1.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 10v4M17.5 10v4"/></symbol><symbol id="i-cetak" viewBox="0 0 24 24"><path d="M7 9V3h10v6M6 17H4V9h16v8h-2"/><path d="M7 13h10v8H7z"/></symbol><symbol id="i-kunci" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l1.5 1.5"/></symbol><symbol id="i-toko" viewBox="0 0 24 24"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 11.5V20h14v-8.5M10 20v-5h4v5"/></symbol><symbol id="i-hp" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/></symbol><symbol id="i-lonceng" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol><symbol id="i-gambar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-5 4 4 3-3 4 4"/></symbol><symbol id="i-cek" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></symbol></defs></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-kasir" viewBox="0 0 24 24"><path d="M3 4h2l2.3 10.6a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 1.9-1.4L21 8H6.1"/><circle cx="10" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></symbol><symbol id="i-pelanggan" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16.2 14.1A5 5 0 0 1 21.5 19"/></symbol><symbol id="i-stok" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></symbol><symbol id="i-buku" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8.5 16.5v-3M12 16.5V9M15.5 16.5v-5"/></symbol><symbol id="i-atur" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol><symbol id="i-kamera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol><symbol id="i-masuk" viewBox="0 0 24 24"><path d="M12 3v9M8.5 8.5L12 12l3.5-3.5"/><path d="M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/><path d="M4 14h4l1.5 2.5h5L16 14h4"/></symbol><symbol id="i-opname" viewBox="0 0 24 24"><path d="M9 3h6v3H9z"/><path d="M7 4.5H5.5v16.5h13V4.5H17"/><path d="M9 13.5l2 2 4-4"/></symbol><symbol id="i-rusak" viewBox="0 0 24 24"><path d="M12 4L2.8 19.5h18.4z"/><path d="M12 10v4M12 17h.01"/></symbol><symbol id="i-truk" viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></symbol><symbol id="i-riwayat" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol><symbol id="i-tambah" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8.5v7M8.5 12h7"/></symbol><symbol id="i-biaya" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol><symbol id="i-dompet" viewBox="0 0 24 24"><path d="M18 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2"/><path d="M18 5v4M16 14.5h.01"/></symbol><symbol id="i-koin" viewBox="0 0 24 24"><circle cx="9" cy="9" r="5"/><path d="M14.4 10a5 5 0 1 1-4.4 4.4"/></symbol><symbol id="i-pindah" viewBox="0 0 24 24"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></symbol><symbol id="i-peralatan" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="1.5"/><path d="M6 10h12M9 6v2M9 13v3"/></symbol><symbol id="i-uang" viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="11" rx="1.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 10v4M17.5 10v4"/></symbol><symbol id="i-cetak" viewBox="0 0 24 24"><path d="M7 9V3h10v6M6 17H4V9h16v8h-2"/><path d="M7 13h10v8H7z"/></symbol><symbol id="i-kunci" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l1.5 1.5"/></symbol><symbol id="i-toko" viewBox="0 0 24 24"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 11.5V20h14v-8.5M10 20v-5h4v5"/></symbol><symbol id="i-hp" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/></symbol><symbol id="i-lonceng" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol><symbol id="i-gambar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-5 4 4 3-3 4 4"/></symbol><symbol id="i-cek" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></symbol><symbol id="i-mik" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></symbol><symbol id="i-barcode" viewBox="0 0 24 24"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M7.5 9v6M10.5 9v6M13.5 9v6M16.5 9v6"/></symbol><symbol id="i-cari" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol><symbol id="i-rumah" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol><symbol id="i-panah" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-bawah" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-qris" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2M18 14h2v2M14 18v2h2M18 18h2v2"/></symbol><symbol id="i-bintang" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></symbol><symbol id="i-kirim" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/></symbol><symbol id="i-suara" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol></defs></svg>
 
 <!-- ============ SPLASH ============ -->
 <div id="splash">
@@ -346,30 +455,36 @@
 <section id="layarApp" class="hidden">
   <header>
     <img src="logo-putih.svg" data-logo="logo-putih.svg" class="logo-kecil" alt="">
-    <h1 id="judulToko">Warung Sedulur</h1>
+    <div class="judul-head"><small id="sapaan"></small><h1 id="judulToko">Warung Sedulur</h1></div>
     <span id="statusSync">Tersinkron</span>
   </header>
 
   <main>
+    <!-- BERANDA PEMILIK -->
+    <div id="tabBeranda" class="tab hidden">
+      <div id="isiBeranda"></div>
+      <div class="kartu kartu-ai khusus-pemilik">
+        <div class="baris" style="margin-bottom:8px"><b>Tanya asisten AI</b><span class="tetap label-ai">Gemini</span></div>
+        <div class="saran-tanya" id="saranTanya"></div>
+        <div class="baris-tanya">
+          <input id="inTanya" placeholder="Mis. barang apa yang perlu dikulak?" autocomplete="off">
+          <button class="tombol-bulat" id="btnTanyaSuara" aria-label="Tanya dengan suara"><svg class="ik" aria-hidden="true"><use href="#i-mik"/></svg></button>
+          <button class="tombol-bulat gelap" id="btnTanya" aria-label="Kirim pertanyaan"><svg class="ik" aria-hidden="true"><use href="#i-kirim"/></svg></button>
+        </div>
+        <div id="jawabAi"></div>
+      </div>
+    </div>
+
     <!-- KASIR -->
     <div id="tabKasir" class="tab hidden">
-      <div class="kartu">
-        <div class="baris">
-          <input id="cariProduk" placeholder="Cari nama / ketik barcode lalu Enter" autocomplete="off">
-          <button class="tetap" id="btnScan"><svg class="ik" aria-hidden="true"><use href="#i-kamera"/></svg> Scan</button>
-        </div>
-        <div id="gridProduk" class="grid-produk"></div>
+      <div class="cari-kasir">
+        <label class="kotak-cari"><svg class="ik" aria-hidden="true"><use href="#i-cari"/></svg>
+          <input id="cariProduk" placeholder="Cari barang atau barcode" autocomplete="off" aria-label="Cari barang atau barcode"></label>
+        <button class="tombol-bulat" id="btnSuara" aria-label="Pesan dengan suara"><svg class="ik" aria-hidden="true"><use href="#i-mik"/></svg></button>
+        <button class="tombol-bulat gelap" id="btnScan" aria-label="Scan barcode"><svg class="ik" aria-hidden="true"><use href="#i-barcode"/></svg></button>
       </div>
-      <div class="kartu">
-        <div class="baris"><b>Keranjang</b><button class="tetap" id="btnKosongkan">Kosongkan</button></div>
-        <div id="daftarKeranjang"></div>
-        <div class="total"><span>Total</span><span id="totalKeranjang" class="rp">Rp0</span></div>
-        <div class="tombol-bayar">
-          <button class="utama" data-bayar="TUNAI">Tunai</button>
-          <button class="utama" data-bayar="QRIS">QRIS</button>
-          <button class="utama" data-bayar="KASBON">Kasbon</button>
-        </div>
-      </div>
+      <div id="chipKategori" class="chips-geser"></div>
+      <div id="gridProduk" class="grid-produk"></div>
     </div>
 
     <!-- PELANGGAN (termasuk kasbon) -->
@@ -469,6 +584,7 @@
           <button id="btnGantiPin"><span><svg class="ik" aria-hidden="true"><use href="#i-kunci"/></svg></span>Ganti PIN saya</button>
           <button id="btnKelolaPengguna" class="khusus-pemilik"><span><svg class="ik" aria-hidden="true"><use href="#i-pelanggan"/></svg></span>Kelola pengguna</button>
           <button id="btnPengaturanUsaha" class="khusus-pemilik"><span><svg class="ik" aria-hidden="true"><use href="#i-toko"/></svg></span>Pengaturan usaha &amp; logo</button>
+          <button id="btnAsistenAi" class="khusus-pemilik"><span><svg class="ik" aria-hidden="true"><use href="#i-mik"/></svg></span>Asisten suara AI</button>
         </div>
       </div>
       <div class="kartu">
@@ -487,7 +603,29 @@
     </div>
   </main>
 
+  <button id="barKeranjang" class="bar-keranjang hidden" aria-label="Buka keranjang">
+    <span class="ikon-bar"><svg class="ik" aria-hidden="true"><use href="#i-kasir"/></svg><i id="barJumlah">0</i></span>
+    <span class="teks-bar"><small id="barKet">0 barang di keranjang</small><b id="barTotal" class="rp">Rp0</b></span>
+    <span class="aksi-bar">Bayar <svg class="ik" aria-hidden="true"><use href="#i-panah"/></svg></span>
+  </button>
+  <div id="lembarKeranjang" class="lembar hidden">
+    <div class="isi-lembar" role="dialog" aria-label="Keranjang">
+      <button class="pegangan" id="btnTutupLembar" aria-label="Tutup keranjang"><i></i></button>
+      <div class="kepala-lembar"><h3>Keranjang <span class="abu" id="lembarJumlah"></span></h3>
+        <button class="kecil" id="btnKosongkan">Kosongkan</button>
+        <button class="tombol-bulat" id="btnTutupLembar2" aria-label="Tutup keranjang"><svg class="ik" aria-hidden="true"><use href="#i-bawah"/></svg></button></div>
+      <div id="daftarKeranjang"></div>
+      <div class="kotak-total"><span>Total</span><span id="totalKeranjang" class="rp">Rp0</span></div>
+      <div class="tombol-bayar">
+        <button class="utama" data-bayar="TUNAI"><svg class="ik" aria-hidden="true"><use href="#i-uang"/></svg>Tunai</button>
+        <button class="gelap" data-bayar="QRIS"><svg class="ik" aria-hidden="true"><use href="#i-qris"/></svg>QRIS</button>
+        <button class="garis" data-bayar="KASBON"><svg class="ik" aria-hidden="true"><use href="#i-biaya"/></svg>Kasbon</button>
+      </div>
+    </div>
+  </div>
+
   <nav id="navUtama">
+    <button data-tab="tabBeranda"><svg class="ik" aria-hidden="true"><use href="#i-rumah"/></svg><span>Beranda</span></button>
     <button data-tab="tabKasir"><svg class="ik" aria-hidden="true"><use href="#i-kasir"/></svg><span>Kasir</span></button>
     <button data-tab="tabKasbon"><svg class="ik" aria-hidden="true"><use href="#i-pelanggan"/></svg><span>Pelanggan</span></button>
     <button data-tab="tabStok"><svg class="ik" aria-hidden="true"><use href="#i-stok"/></svg><span>Stok</span></button>

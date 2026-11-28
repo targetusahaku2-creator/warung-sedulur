@@ -1,5 +1,5 @@
 /* ============================================================
- * WARUNG BU HARUN — aplikasi kasir, stok & pembukuan (PWA offline-first)
+ * WARUNG SEDULUR — aplikasi kasir, stok & pembukuan (PWA offline-first)
  * Data disimpan di IndexedDB HP; transaksi masuk antrean (outbox)
  * lalu dikirim ke Google Apps Script saat ada internet.
  * ============================================================ */
@@ -51,9 +51,10 @@ const S = {
   sedangSync: false,
   penutup: localStorage.getItem('penutup') || '',
   laporanCache: null,
+  terlaris: [], kategoriAktif: '', beranda: null, berandaAt: 0,
 };
 const TAB_PERAN = {
-  PEMILIK: ['tabKasir', 'tabKasbon', 'tabStok', 'tabBuku', 'tabAtur'],
+  PEMILIK: ['tabBeranda', 'tabKasir', 'tabKasbon', 'tabStok', 'tabBuku', 'tabAtur'],
   KASIR: ['tabKasir', 'tabKasbon', 'tabAtur'],
   STOK: ['tabStok', 'tabAtur'],
 };
@@ -208,7 +209,7 @@ function terapkanLokal(item) {
 }
 
 async function simpanMaster() {
-  await DB.set('master', { produk: S.produk, pelanggan: S.pelanggan, supplier: S.supplier, akunBiaya: S.akunBiaya, usaha: S.usaha });
+  await DB.set('master', { produk: S.produk, pelanggan: S.pelanggan, supplier: S.supplier, akunBiaya: S.akunBiaya, usaha: S.usaha, terlaris: S.terlaris });
 }
 
 async function pakaiMasterServer(m) {
@@ -219,6 +220,7 @@ async function pakaiMasterServer(m) {
   S.supplier = m.supplier || [];
   S.akunBiaya = m.akunBiaya || [];
   S.usaha = m.pengaturan || {};
+  if (m.terlaris) S.terlaris = m.terlaris;
   S.outbox.forEach(terapkanLokal);
   await simpanMaster();
   renderSemua();
@@ -355,9 +357,23 @@ function masukAplikasi() {
   renderSemua();
 }
 
+/** "Selamat pagi, Bu Siti" di header */
+function renderSapaan() {
+  if (!S.sesi) return;
+  const j = new Date().getHours();
+  const w = j < 11 ? 'pagi' : j < 15 ? 'siang' : j < 18 ? 'sore' : 'malam';
+  const kata = S.sesi.user.nama.trim().split(/\s+/);
+  const nama = /^(bu|ibu|pak|bapak|mas|mbak|kak|bang)$/i.test(kata[0]) && kata[1] ? kata[0] + ' ' + kata[1] : kata[0];
+  $('sapaan').textContent = `Selamat ${w}, ${nama}`;
+}
+
 function bukaTab(id) {
+  S.tabAktif = id;
   document.querySelectorAll('#navUtama button').forEach(x => x.classList.toggle('aktif', x.dataset.tab === id));
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('hidden', t.id !== id));
+  renderBarKeranjang();
+  if (id === 'tabBeranda') muatBeranda(false);
+  window.scrollTo(0, 0);
 }
 
 /* ============================================================
@@ -682,15 +698,58 @@ function opsiSupplier(terpilih, kosong) {
 /* ============================================================
  * KASIR
  * ============================================================ */
+/* Warna ubin per kategori (tetap sama untuk kategori yang sama) */
+const WARNA_UBIN = [['#fef3c7', '#b45309'], ['#dbeafe', '#1d4ed8'], ['#dcfce7', '#15803d'], ['#fce7f3', '#be185d'],
+  ['#ede9fe', '#6d28d9'], ['#ffedd5', '#c2410c'], ['#cffafe', '#0e7490'], ['#f1f5f9', '#475569']];
+function warnaUbin(kategori) {
+  const k = String(kategori || '').toLowerCase();
+  let h = 0; for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0;
+  return WARNA_UBIN[k ? h % (WARNA_UBIN.length - 1) : WARNA_UBIN.length - 1];
+}
+const inisialBarang = nama => {
+  const kata = String(nama).replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(w => /^\p{L}/u.test(w) && !/^(ml|l|kg|g|gr|gram|pcs|liter|ons)$/i.test(w));
+  return ((kata[0] || '?')[0] + (kata[1] ? kata[1][0] : (kata[0] || '').slice(1, 2))).toUpperCase();
+};
+const ubinStyle = p => { const w = warnaUbin(p.kategori); return `background:${w[0]};color:${w[1]}`; };
+const terlarisIds = () => (S.terlaris || []).filter(id => produkById(id));
+
+function renderChipKategori() {
+  const kat = [...new Set(S.produk.map(p => p.kategori).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
+  const ada = terlarisIds().length > 0;
+  if (!S.kategoriAktif || (S.kategoriAktif === 'TERLARIS' && !ada) || (S.kategoriAktif.startsWith('K:') && kat.indexOf(S.kategoriAktif.slice(2)) < 0)) {
+    S.kategoriAktif = ada ? 'TERLARIS' : 'SEMUA';
+  }
+  const chip = [ada ? ['TERLARIS', 'Terlaris'] : null, ['SEMUA', 'Semua']].filter(Boolean).concat(kat.map(k => ['K:' + k, k]));
+  $('chipKategori').innerHTML = chip.map(([v, t]) => `<button data-kat="${esc(v)}" class="${v === S.kategoriAktif ? 'aktif' : ''}">${v === 'TERLARIS' ? '<svg class="ik" aria-hidden="true"><use href="#i-bintang"/></svg> ' : ''}${esc(t)}</button>`).join('');
+  $('chipKategori').classList.toggle('hidden', !!$('cariProduk').value.trim());
+}
+
 function renderProduk() {
+  renderChipKategori();
   const q = $('cariProduk').value.trim().toLowerCase();
   const kb = kunciBarcode(q);
-  const list = S.produk.filter(p => !q || p.nama.toLowerCase().includes(q) || (kb && kunciBarcode(p.barcode) === kb)).slice(0, 40);
-  $('gridProduk').innerHTML = list.length ? list.map(p => `
-    <button class="produk" data-produk="${esc(p.id)}">
-      <b>${esc(p.nama)}</b><span class="rp">${rp(p.harga_jual)}${p.curah ? '<small>/kg</small>' : ''}</span>${p.curah ? ' <span class="label-curah">curah</span>' : ''}<br>
-      <small class="${p.stok <= p.stok_min ? 'stok-tipis' : ''}">Stok ${fmtJml(p.stok)} ${esc(p.satuan)}</small>
-    </button>`).join('') : '<p class="abu">Produk tidak ditemukan.</p>';
+  const laris = terlarisIds();
+  let list;
+  if (q) list = S.produk.filter(p => p.nama.toLowerCase().includes(q) || (kb && kunciBarcode(p.barcode) === kb));
+  else if (S.kategoriAktif === 'TERLARIS') list = laris.map(produkById);
+  else if (S.kategoriAktif.startsWith('K:')) list = S.produk.filter(p => p.kategori === S.kategoriAktif.slice(2));
+  else list = S.produk.slice();
+  list = list.slice(0, 60);
+  const diKeranjang = {};
+  S.keranjang.forEach(x => { diKeranjang[x.produk_id] = (diKeranjang[x.produk_id] || 0) + x.qty; });
+  $('gridProduk').innerHTML = list.length ? list.map(p => {
+    const lencana = laris.indexOf(p.id) >= 0 && laris.indexOf(p.id) < 6 ? '<span class="lencana laris">Terlaris</span>'
+      : p.stok <= p.stok_min ? '<span class="lencana tipis">Stok tipis</span>'
+      : p.curah ? '<span class="lencana curah">Curah</span>' : '';
+    const n = diKeranjang[p.id];
+    return `<button class="produk${n ? ' dipilih' : ''}" data-produk="${esc(p.id)}" aria-label="Tambah ${esc(p.nama)}">
+      <span class="ubin" style="${ubinStyle(p)}">${esc(inisialBarang(p.nama))}${lencana}${n ? `<span class="di-keranjang">${p.curah ? fmtJml(n) + 'kg' : fmtJml(n)}</span>` : ''}</span>
+      <b>${esc(p.nama)}</b>
+      <span class="bawah"><span><span class="harga rp">${rp(p.harga_jual)}${p.curah ? '<small>/kg</small>' : ''}</span><br>
+        <small class="${p.stok <= p.stok_min ? 'stok-tipis' : ''}">Stok ${fmtJml(p.stok)} ${esc(p.satuan)}</small></span>
+        <span class="plus-kecil" aria-hidden="true"><svg class="ik"><use href="#i-plus"/></svg></span></span>
+    </button>`;
+  }).join('') : `<p class="kosong">${q ? 'Barang tidak ditemukan. Coba kata lain atau scan barcodenya.' : S.produk.length ? 'Belum ada barang di kelompok ini.' : 'Belum ada barang. Pemilik bisa menambah barang di menu Stok.'}</p>`;
 }
 
 function tambahKeKeranjang(id) {
@@ -701,6 +760,11 @@ function tambahKeKeranjang(id) {
   if (ada) ada.qty++;
   else S.keranjang.push({ produk_id: p.id, nama: p.nama, harga: p.harga_jual, qty: 1 });
   renderKeranjang();
+  goyangBar();
+}
+function goyangBar() {
+  const b = $('barKeranjang');
+  b.classList.remove('goyang'); void b.offsetWidth; b.classList.add('goyang');
 }
 /* ---------- Barang curah: jual sesuai uang atau sesuai berat (kg) ---------- */
 function bukaCurah(p, indeksUbah) {
@@ -789,18 +853,45 @@ function ketikJumlah(i) {
 
 const totalKeranjang = () => S.keranjang.reduce((s, x) => s + subtotalItem(x), 0);
 
+const jumlahBarang = () => S.keranjang.reduce((s, x) => s + (x.curah ? 1 : x.qty), 0);
+
 function renderKeranjang() {
+  const ubin = x => { const p = produkById(x.produk_id) || { kategori: '' }; return `<span class="ubin-kecil" style="${ubinStyle(p)}">${esc(inisialBarang(x.nama))}</span>`; };
   $('daftarKeranjang').innerHTML = S.keranjang.length ? S.keranjang.map((x, i) => x.curah ? `
-    <div class="keranjang-item">
-      <div class="nama">${esc(x.nama)} <span class="label-curah">curah</span><br>
-        <small class="rp">${fmtJml(x.qty)} kg (${gram(x.qty)}) × ${rp(x.harga)}/kg = <b>${rp(subtotalItem(x))}</b></small></div>
-      <div class="qty"><button data-curah-ubah="${i}" aria-label="Ubah">✎</button><button data-curah-hapus="${i}" aria-label="Hapus">✕</button></div>
+    <div class="keranjang-item">${ubin(x)}
+      <div class="nama"><b>${esc(x.nama)}</b> <span class="label-curah">curah</span><br>
+        <small class="rp abu">${gram(x.qty)} × ${rp(x.harga)}/kg</small><br><b class="rp">${rp(subtotalItem(x))}</b></div>
+      <div class="qty"><button data-curah-ubah="${i}" aria-label="Ubah berat"><svg class="ik" aria-hidden="true"><use href="#i-edit"/></svg></button><button data-curah-hapus="${i}" aria-label="Hapus">✕</button></div>
     </div>` : `
-    <div class="keranjang-item">
-      <div class="nama">${esc(x.nama)}<br><small class="rp">${rp(x.harga)} × ${fmtJml(x.qty)} = ${rp(subtotalItem(x))}</small></div>
-      <div class="qty"><button data-qty="${i}" data-d="-1">−</button><button class="jml-ketik" data-qty-ketik="${i}" aria-label="Ketik jumlah">${fmtJml(x.qty)}</button><button data-qty="${i}" data-d="1">+</button></div>
-    </div>`).join('') : '<p class="abu">Belum ada barang.</p>';
+    <div class="keranjang-item">${ubin(x)}
+      <div class="nama"><b>${esc(x.nama)}</b><br><small class="rp abu">${rp(x.harga)} / ${esc((produkById(x.produk_id) || {}).satuan || 'pcs')}</small><br><b class="rp">${rp(subtotalItem(x))}</b></div>
+      <div class="qty"><button data-qty="${i}" data-d="-1" aria-label="Kurangi">−</button><button class="jml-ketik" data-qty-ketik="${i}" aria-label="Ketik jumlah">${fmtJml(x.qty)}</button><button data-qty="${i}" data-d="1" aria-label="Tambah">+</button></div>
+    </div>`).join('') : '<p class="kosong">Keranjang kosong. Ketuk barang, scan barcode, atau tekan tombol mikrofon.</p>';
   $('totalKeranjang').textContent = rp(totalKeranjang());
+  $('lembarJumlah').textContent = S.keranjang.length ? '· ' + fmtJml(jumlahBarang()) : '';
+  renderBarKeranjang();
+  if (!S.keranjang.length) tutupLembar();
+  if ($('gridProduk')) renderProduk();
+}
+
+function renderBarKeranjang() {
+  const tampil = S.tabAktif === 'tabKasir' && S.keranjang.length > 0 && $('lembarKeranjang').classList.contains('hidden');
+  $('barKeranjang').classList.toggle('hidden', !tampil);
+  $('tabKasir').classList.toggle('ada-bar', S.keranjang.length > 0);
+  if (!S.keranjang.length) return;
+  const n = jumlahBarang();
+  $('barJumlah').textContent = fmtJml(n);
+  $('barKet').textContent = `${fmtJml(n)} barang di keranjang`;
+  $('barTotal').textContent = rp(totalKeranjang());
+}
+function bukaLembar() {
+  if (!S.keranjang.length) return;
+  $('lembarKeranjang').classList.remove('hidden');
+  renderBarKeranjang();
+}
+function tutupLembar() {
+  $('lembarKeranjang').classList.add('hidden');
+  renderBarKeranjang();
 }
 
 function bukaBayar(metode) {
@@ -852,6 +943,7 @@ async function selesaikanTransaksi(metode) {
   };
   await antre('trx', trx);
   S.keranjang = [];
+  tutupLembar();
   renderKeranjang();
   tampilkanStruk(trx);
 }
@@ -946,7 +1038,7 @@ function kirimStrukWa(trx) {
       const q = el.querySelector('#waCari').value.trim().toLowerCase();
       const list = punyaWa.filter(p => !q || p.nama.toLowerCase().includes(q) || p.hp.includes(q)).slice(0, 50);
       el.querySelector('#waList').innerHTML = list.map(p => `
-        <button class="kartu-user" data-wa-pilih="${esc(p.id)}"><span class="avatar pel">${esc(inisial(p.nama))}</span>
+        <button class="kartu-user" data-wa-pilih="${esc(p.id)}"><span class="avatar pel">${esc(inisialBarang(p.nama))}</span>
           <span class="isi"><b>${esc(p.nama)}</b><br><small>${esc(p.hp)}</small></span></button>`).join('')
         || '<p class="kecil-teks abu">Belum ada pelanggan dengan nomor WA. Pilih "Belum ada" untuk mengetik nomor.</p>';
       el.querySelectorAll('[data-wa-pilih]').forEach(b => b.onclick = () => {
@@ -1032,7 +1124,7 @@ function renderPelanggan() {
   $('totalKasbon').textContent = rp(S.pelanggan.reduce((s, c) => s + Math.max(0, c.saldo_kasbon), 0));
   $('daftarPelanggan').innerHTML = list.map(c => `
     <button class="kartu-user ${c.aktif === false ? 'mati' : ''}" data-pelanggan="${esc(c.id)}">
-      <span class="avatar pel">${esc(inisial(c.nama))}</span>
+      <span class="avatar pel">${esc(inisialBarang(c.nama))}</span>
       <span class="isi"><b>${esc(c.nama)}</b><br><small>${c.hp ? '<svg class="ik" aria-hidden="true"><use href="#i-hp"/></svg> ' + esc(c.hp) : 'belum ada nomor WA'}${c.catatan ? ' · ' + esc(c.catatan) : ''}</small></span>
       <span class="saldo">${c.saldo_kasbon > 0 ? `<span class="utang rp">${rp(c.saldo_kasbon)}</span><br><small class="abu">kasbon</small>` : '<small class="status-on">lunas</small>'}</span>
     </button>`).join('') || '<p class="abu">Tidak ada pelanggan yang cocok.</p>';
@@ -1063,7 +1155,7 @@ async function bukaDetailPelanggan(id) {
   bukaModal(`<div class="baris"><button class="tetap kecil" data-tutup>‹ Tutup</button><span></span>
       <button class="tetap kecil" id="dpUbah"><svg class="ik" aria-hidden="true"><use href="#i-edit"/></svg> Ubah</button></div>
     <div class="kepala-detail">
-      <span class="avatar besar pel" style="margin:0 auto">${esc(inisial(c.nama))}</span>
+      <span class="avatar besar pel" style="margin:0 auto">${esc(inisialBarang(c.nama))}</span>
       <h3>${esc(c.nama)}${sembunyi ? ' <small class="abu">(disembunyikan)</small>' : ''}</h3>
       <div class="kecil-teks abu">${c.hp ? '<svg class="ik" aria-hidden="true"><use href="#i-hp"/></svg> ' + esc(c.hp) : 'Belum ada nomor WA'}${c.catatan ? '<br>' + esc(c.catatan) : ''}</div>
     </div>
@@ -1823,7 +1915,7 @@ function renderDaftarPengguna() {
   const saya = S.sesi.user.username;
   $('kpDaftar').innerHTML = list.map(u => `
     <button class="kartu-user peran-${esc(u.peran)} ${u.aktif ? '' : 'mati'}" data-kp-detail="${esc(u.username)}">
-      <span class="avatar">${esc(inisial(u.nama))}</span>
+      <span class="avatar">${esc(inisialBarang(u.nama))}</span>
       <span class="isi"><b>${esc(u.nama)}</b><br><small>@${esc(u.username)} · ${u.username === saya ? 'Anda' : u.aktif ? esc(waktuRelatif(u.terakhir_masuk)) : 'nonaktif'}${u.wajib_ganti_pin && u.aktif ? ' · menunggu ganti PIN' : ''}</small></span>
       <span style="text-align:right"><span class="badge ${esc(u.peran)}">${esc(LABEL_PERAN[u.peran] || u.peran)}</span><br>
         <span class="${u.aktif ? 'status-on' : 'status-off'}">● ${u.aktif ? 'Aktif' : 'Nonaktif'}</span></span>
@@ -1909,7 +2001,7 @@ async function bukaDetailPengguna(username) {
   const saya = username === S.sesi.user.username;
   bukaModal(`<div class="baris"><button class="tetap kecil" id="dpKembali">‹ Kembali</button><span></span></div>
     <div class="kepala-detail">
-      <span class="avatar besar peran-${esc(u.peran)}" style="margin:0 auto">${esc(inisial(u.nama))}</span>
+      <span class="avatar besar peran-${esc(u.peran)}" style="margin:0 auto">${esc(inisialBarang(u.nama))}</span>
       <h3>${esc(u.nama)}${saya ? ' (Anda)' : ''}</h3>
       <div class="kecil-teks abu">@${esc(u.username)} · ${esc(waktuRelatif(u.terakhir_masuk))}</div>
       <div style="margin-top:6px"><span class="badge ${esc(u.peran)}">${esc(LABEL_PERAN[u.peran])}</span>
@@ -1964,10 +2056,346 @@ async function bukaDetailPengguna(username) {
 /* ============================================================
  * RENDER & EVENT
  * ============================================================ */
+/* ============================================================
+ * BERANDA PEMILIK
+ * ============================================================ */
+async function muatBeranda(paksa) {
+  if (!pemilik() || !navigator.onLine || !S.apiUrl) return renderBeranda();
+  if (!paksa && S.beranda && Date.now() - S.berandaAt < 60000) return renderBeranda();
+  if (!S.beranda) renderBeranda();   // tampilkan kerangka dulu
+  try {
+    S.beranda = await api('beranda', {});
+    S.berandaAt = Date.now();
+    localStorage.setItem('beranda', JSON.stringify(S.beranda));
+  } catch (e) {
+    if (e.sesiHabis) return keluar(true);
+    S.berandaGagal = e.message;
+  }
+  renderBeranda();
+}
+
+function grafikTujuhHari(data) {
+  const maks = Math.max(1, ...data.map(x => x.omzet));
+  const hari = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+  const bar = data.map((x, i) => {
+    const h = Math.max(4, Math.round(x.omzet / maks * 50));
+    const akhir = i === data.length - 1;
+    return `<rect x="${i * 18 + 2}" y="${56 - h}" width="12" height="${h}" rx="4" fill="${akhir ? '#7c3aed' : '#ddd6fe'}"><title>${tglIndo(x.tanggal)}: ${rp(x.omzet)}</title></rect>
+      <text x="${i * 18 + 8}" y="69" text-anchor="middle" font-size="8" fill="#7c6f8a">${hari[new Date(x.tanggal + 'T00:00:00').getDay()]}</text>`;
+  }).join('');
+  return `<svg width="128" height="72" viewBox="0 0 128 72" role="img" aria-label="Omzet 7 hari terakhir">${bar}</svg>`;
+}
+
+function renderBeranda() {
+  if (!$('isiBeranda') || !pemilik()) return;
+  const B = S.beranda;
+  if (!B) {
+    $('isiBeranda').innerHTML = navigator.onLine
+      ? '<div class="kartu"><div class="kerangka" style="height:20px;width:40%"></div><div class="kerangka" style="height:34px;width:70%;margin:10px 0"></div><div class="kerangka" style="height:56px"></div></div><div class="kartu"><div class="kerangka" style="height:90px"></div></div>'
+      : '<div class="kartu"><p class="abu">Beranda butuh internet. Data akan muncul setelah HP tersambung.</p></div>';
+    return;
+  }
+  const beda = B.omzet_kemarin ? Math.round((B.omzet - B.omzet_kemarin) / B.omzet_kemarin * 100) : null;
+  const pil = beda === null ? '' : `<span class="${beda >= 0 ? 'naik' : 'turun'}">${beda >= 0 ? '▲' : '▼'} ${Math.abs(beda)}% dari kemarin</span>`;
+  const kulak = (B.stok_menipis || []).map(x => `<div class="baris-daftar"><span class="ubin-kecil" style="${ubinStyle(x)};width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:13px">${esc(inisialBarang(x.nama))}</span>
+      <span class="isi"><b>${esc(x.nama)}</b></span><span class="pil-merah">sisa ${fmtJml(x.stok)} ${esc(x.satuan)}</span></div>`).join('');
+  const kasbon = (B.kasbon || []).map(x => `<div class="baris-daftar"><span class="ubin-kecil" style="background:#fce7f3;color:#9d174d;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px">${esc(inisialBarang(x.nama))}</span>
+      <span class="isi"><b>${esc(x.nama)}</b><small>${x.hari ? 'kasbon tertua ' + x.hari + ' hari' : 'kasbon baru'}</small></span>
+      <b class="rp">${rp(x.saldo)}</b>${x.hp ? `<button class="tombol-bulat" style="width:38px;height:38px;border-radius:12px" data-tagih="${esc(x.id)}" aria-label="Ingatkan ${esc(x.nama)} lewat WhatsApp"><svg class="ik" aria-hidden="true"><use href="#i-chat"/></svg></button>` : ''}</div>`).join('');
+  $('isiBeranda').innerHTML = `
+    <div class="kartu kartu-omzet">
+      <div class="atas"><div><small class="abu" title="${tglIndo(B.tanggal)}">Omzet hari ini</small><div class="besar rp">${rp(B.omzet)}</div>${pil}</div>${grafikTujuhHari(B.tujuh_hari || [])}</div>
+      <div class="tiga-angka"><div><small>Laba kotor</small><b class="rp">${rp(B.laba)}</b></div><div><small>Transaksi</small><b>${fmt(B.trx)}</b></div><div><small>Kas di laci</small><b class="rp">${rp(B.kas)}</b></div></div>
+    </div>
+    <div class="kartu"><div class="kepala-kartu"><h4>Perlu kulakan</h4><button class="tautan" data-ke-tab="tabStok">Buka stok</button></div>
+      ${kulak || '<p class="abu kecil-teks">Semua stok masih aman.</p>'}</div>
+    <div class="kartu"><div class="kepala-kartu"><h4>Kasbon perlu ditagih</h4><b class="rp utang">${rp(B.kasbon_total || 0)}</b></div>
+      ${kasbon || '<p class="abu kecil-teks">Tidak ada kasbon. Mantap!</p>'}
+      ${B.kasbon_orang > 5 ? `<button class="tautan" data-ke-tab="tabKasbon">Lihat ${B.kasbon_orang} pelanggan</button>` : ''}</div>
+    <p class="kecil-teks abu" style="text-align:center">Diperbarui ${S.berandaAt ? 'pukul ' + new Date(S.berandaAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : 'dari simpanan HP'} · <button class="tautan" id="btnSegarkanBeranda">Segarkan</button></p>`;
+  const saran = ['Barang apa yang perlu dikulak?', 'Bandingkan omzet minggu ini', 'Barang apa yang untungnya paling besar?', 'Siapa yang perlu ditagih dulu?'];
+  if (!$('saranTanya').children.length) $('saranTanya').innerHTML = saran.map(t => `<button data-saran="${esc(t)}">${esc(t)}</button>`).join('');
+  $('btnSegarkanBeranda').onclick = () => denganLoading('Memuat beranda…', () => muatBeranda(true));
+}
+
+/* ============================================================
+ * SUARA & ASISTEN AI (Gemini lewat server; tanpa internet memakai pembaca lokal)
+ * ============================================================ */
+const PengenalSuara = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+/** Dengarkan satu kalimat. onSela(teks) dipanggil selama bicara; hasil akhir lewat Promise. */
+function dengar(onSela) {
+  return new Promise((res, rej) => {
+    if (!PengenalSuara) return rej(new Error('Pengenalan suara tidak didukung di HP ini. Ketik saja, atau pakai tombol mikrofon di keyboard.'));
+    const r = new PengenalSuara();
+    r.lang = 'id-ID'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+    let akhir = '';
+    r.onresult = e => {
+      let sela = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) akhir += e.results[i][0].transcript; else sela += e.results[i][0].transcript;
+      }
+      onSela && onSela((akhir + ' ' + sela).trim());
+    };
+    r.onerror = e => rej(new Error({ 'not-allowed': 'Izin mikrofon ditolak. Izinkan mikrofon untuk aplikasi ini di pengaturan HP.',
+      'no-speech': 'Tidak terdengar suara. Coba lagi lebih dekat ke HP.', network: 'Pengenalan suara butuh internet.',
+      'audio-capture': 'Mikrofon tidak ditemukan.' }[e.error] || 'Suara gagal dikenali (' + e.error + ').'));
+    r.onend = () => res(akhir.trim());
+    S.pengenal = r;
+    try { r.start(); } catch (e) { rej(e); }
+  });
+}
+function berhentiDengar() { try { S.pengenal && S.pengenal.stop(); } catch (e) { /* sudah berhenti */ } }
+
+/** Ucapkan teks (jawaban AI / total) memakai suara bahasa Indonesia bawaan HP */
+function ucapkan(teks) {
+  if (!('speechSynthesis' in window)) return toast('HP ini tidak bisa membacakan teks');
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(teks.replace(/Rp\s?([\d.]+)/g, (_, n) => n.replace(/\./g, '') + ' rupiah'));
+  u.lang = 'id-ID';
+  const v = speechSynthesis.getVoices().find(x => /^id/i.test(x.lang));
+  if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+
+/* ---------- Pembaca pesanan lokal (cadangan bila offline / AI belum aktif) ---------- */
+const KATA_ANGKA = { nol: 0, satu: 1, se: 1, dua: 2, tiga: 3, empat: 4, lima: 5, enam: 6, tujuh: 7, delapan: 8, sembilan: 9,
+  sepuluh: 10, sebelas: 11, seratus: 100, seribu: 1000, setengah: 0.5, seperempat: 0.25, sekilo: 1, sekg: 1, selusin: 12, seons: 0.1,
+  siji: 1, loro: 2, telu: 3, papat: 4, limo: 5 };
+function bacaAngka(token) {
+  // token: array kata; kembalikan { nilai, pakai } — berapa kata terpakai dari depan
+  let total = 0, kini = 0, pakai = 0, ada = false;
+  for (const t of token) {
+    const angka = /^\d+([.,]\d+)?$/.test(t) ? Number(t.replace(/\.(?=\d{3}\b)/g, '').replace(',', '.')) : null;
+    if (angka !== null) { kini += angka; ada = true; }
+    else if (t in KATA_ANGKA && !['sekilo', 'sekg', 'seons', 'selusin'].includes(t)) { kini += KATA_ANGKA[t]; ada = true; }
+    else if (t === 'belas' && ada) kini += 10;
+    else if (t === 'puluh' && ada) kini *= 10;
+    else if (t === 'ratus' && ada) kini *= 100;
+    else if ((t === 'ribu' || t === 'rb' || t === 'k') && ada) { total += kini * 1000; kini = 0; }
+    else if (t === 'setengah' || t === 'stengah') { kini += 0.5; ada = true; }
+    else break;
+    pakai++;
+  }
+  return { nilai: total + kini, pakai, ada };
+}
+function cocokkanProduk(kata) {
+  const q = kata.filter(k => k.length >= 3);
+  if (!q.length) return null;
+  let terbaik = null, skor = 0;
+  S.produk.forEach(p => {
+    const nama = p.nama.toLowerCase();
+    const kataNama = nama.split(/[^a-z0-9]+/);
+    let n = 0;
+    q.forEach(k => {
+      if (kataNama.includes(k)) n += 2;
+      else if (kataNama.some(w => w.startsWith(k) || (k.length >= 4 && k.startsWith(w) && w.length >= 3))) n += 1;
+    });
+    if (n > skor || (n === skor && n > 0 && terbaik && p.nama.length < terbaik.nama.length)) { terbaik = p; skor = n; }
+  });
+  return skor > 0 ? terbaik : null;
+}
+function bacaPesananLokal(teks) {
+  const bersih = teks.toLowerCase().replace(/rp\.?\s?/g, ' rp ').replace(/(\d)\s?(rb|ribu|k)\b/g, '$1 ribu').replace(/(\d)\s?(kg|g|gr|gram|ons)\b/g, '$1 $2');
+  const bagian = bersih.split(/,|;|\.\s|\bdan\b|\bsama\b|\bterus\b|\bplus\b|\btambah\b|\bkaro\b|\bjeung\b/).map(x => x.trim()).filter(Boolean);
+  const items = [], tidak_dikenal = [];
+  bagian.forEach(b => {
+    const kata = b.split(/\s+/).filter(Boolean);
+    let jumlah = null, nominal = 0, kg = null;
+    const sisa = [];
+    for (let i = 0; i < kata.length;) {
+      const t = kata[i];
+      if (t === 'sekilo' || t === 'sekg') { kg = 1; i++; continue; }
+      if (t === 'seons') { kg = 0.1; i++; continue; }
+      if (t === 'selusin') { jumlah = 12; i++; continue; }
+      const a = bacaAngka(kata.slice(i));
+      if (a.ada && a.pakai) {
+        const sesudah = kata[i + a.pakai] || '', sebelum = kata[i - 1] || '';
+        const pakaiRibu = kata.slice(i, i + a.pakai).some(k => ['ribu', 'rb', 'k'].includes(k));
+        if (['kg', 'kilo', 'kilogram'].includes(sesudah)) { kg = a.nilai; i += a.pakai + 1; continue; }
+        if (sesudah === 'ons') { kg = a.nilai / 10; i += a.pakai + 1; continue; }
+        if (['g', 'gr', 'gram'].includes(sesudah)) { kg = a.nilai / 1000; i += a.pakai + 1; continue; }
+        if (pakaiRibu || sebelum === 'rp' || a.nilai >= 500) { nominal = a.nilai; i += a.pakai; continue; }
+        jumlah = a.nilai; i += a.pakai;
+        if (['biji', 'bungkus', 'buah', 'pcs', 'botol', 'btl', 'butir', 'sachet', 'renceng', 'bks'].includes(kata[i])) i++;
+        if (['kilo', 'kg'].includes(kata[i])) { kg = jumlah; jumlah = null; i++; }
+        continue;
+      }
+      if (!['rp', 'beli', 'minta', 'tolong', 'mau', 'ya', 'yang', 'kak', 'bu', 'pak', 'mas', 'mbak', 'nya', 'aja', 'saja', 'juga', 'harga'].includes(t)) sisa.push(t);
+      i++;
+    }
+    const p = cocokkanProduk(sisa);
+    if (!p) { if (sisa.length) tidak_dikenal.push(b); return; }
+    if (p.curah) items.push({ produk_id: p.id, jumlah: kg || (nominal ? 0 : jumlah || 1), nominal: kg ? 0 : nominal, ucapan: b });
+    else items.push({ produk_id: p.id, jumlah: Math.max(1, Math.round(jumlah || kg || 1)), nominal: 0, ucapan: b });
+  });
+  return { items, tidak_dikenal, sumber: 'lokal' };
+}
+
+/** Ubah hasil (AI / lokal) jadi baris keranjang yang siap ditambahkan */
+function jadikanBaris(hasil) {
+  return (hasil.items || []).map(x => {
+    const p = produkById(x.produk_id);
+    if (!p) return null;
+    if (p.curah) {
+      if (x.nominal > 0) return { produk_id: p.id, nama: p.nama, harga: p.harga_jual, qty: Math.round(x.nominal / p.harga_jual * 1000) / 1000, subtotal: Math.round(x.nominal), curah: true, modeBerat: false };
+      const qty = Math.round((x.jumlah || 1) * 1000) / 1000;
+      return { produk_id: p.id, nama: p.nama, harga: p.harga_jual, qty, subtotal: Math.round(qty * p.harga_jual), curah: true, modeBerat: true };
+    }
+    return { produk_id: p.id, nama: p.nama, harga: p.harga_jual, qty: Math.max(1, Math.round(x.jumlah || 1)) };
+  }).filter(x => x && x.qty > 0);
+}
+
+async function pahamiPesanan(teks) {
+  const pakaiAi = navigator.onLine && S.usaha.ai_aktif && S.apiUrl;
+  if (pakaiAi) {
+    try { return await api('pesananSuara', { teks }); }
+    catch (e) { if (e.sesiHabis) throw e; const h = bacaPesananLokal(teks); h.catatan = 'AI tidak bisa dihubungi (' + e.message + '), dibaca tanpa AI.'; return h; }
+  }
+  const h = bacaPesananLokal(teks);
+  h.catatan = !S.usaha.ai_aktif ? 'Dibaca tanpa AI. Pemilik bisa mengaktifkan Gemini di Atur > Asisten suara AI agar lebih pintar.' : 'Sedang offline, dibaca tanpa AI.';
+  return h;
+}
+
+/** Tombol mikrofon di Kasir: ucapkan pesanan, periksa, lalu masuk keranjang */
+function bukaPesananSuara() {
+  siapkanAudio();
+  const el = dialog(`<h4><svg class="ik" aria-hidden="true"><use href="#i-mik"/></svg> Pesan dengan suara</h4>
+    <p class="kecil-teks abu" style="margin:0 0 6px">Contoh: <i>"indomie goreng dua, bawang merah sepuluh ribu, telur setengah kilo"</i></p>
+    <div id="psDengar"><div class="gelombang" id="psGelombang"><i></i><i></i><i></i><i></i><i></i></div>
+      <button class="tombol-mik" id="psMik" aria-label="Mulai bicara"><svg class="ik" aria-hidden="true"><use href="#i-mik"/></svg></button>
+      <p class="kecil-teks abu" style="text-align:center" id="psStatus">Ketuk mikrofon lalu bicara</p></div>
+    <label>Yang terdengar (bisa diperbaiki)</label>
+    <textarea id="psTeks" rows="2" placeholder="Atau ketik pesanan di sini"></textarea>
+    <div id="psHasil"></div>
+    <p id="psPesan" class="kecil-teks utang" style="margin:6px 0"></p>
+    <div class="baris" id="psTombol"><button id="psBatal">Tutup</button><button class="utama" id="psProses">Baca pesanan</button></div>`);
+  const $p = q => el.querySelector(q);
+  let baris = [];
+  const tutup = () => { berhentiDengar(); el.remove(); };
+  $p('#psBatal').onclick = tutup;
+  el.onclick = e => { if (e.target === el) tutup(); };
+
+  const proses = async () => {
+    const teks = $p('#psTeks').value.trim();
+    if (!teks) return ($p('#psPesan').textContent = 'Belum ada pesanan. Bicara atau ketik dulu.');
+    $p('#psPesan').textContent = '';
+    $p('#psHasil').innerHTML = '<div class="kerangka" style="height:44px;margin:10px 0"></div><div class="kerangka" style="height:44px"></div>';
+    try {
+      const h = await pahamiPesanan(teks);
+      baris = jadikanBaris(h);
+      $p('#psHasil').innerHTML = (baris.length ? `<p class="kecil-teks abu" style="margin:12px 0 2px">Centang yang benar:</p>` + baris.map((x, i) => `
+        <label class="hasil-suara"><input type="checkbox" checked data-ps="${i}">
+          <span class="ubin-kecil" style="${ubinStyle(produkById(x.produk_id))};width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:13px">${esc(inisialBarang(x.nama))}</span>
+          <span class="isi"><b>${esc(x.nama)}</b><small>${x.curah ? gram(x.qty) + (x.modeBerat ? '' : ' · sesuai uang') : fmtJml(x.qty) + ' × ' + rp(x.harga)}</small></span>
+          <b class="rp">${rp(subtotalItem(x))}</b></label>`).join('') : '')
+        + ((h.tidak_dikenal || []).length ? `<p class="kecil-teks utang" style="margin:8px 0 0">Tidak ada di daftar barang: ${h.tidak_dikenal.map(esc).join(', ')}</p>` : '')
+        + (h.catatan ? `<p class="kecil-teks abu" style="margin:6px 0 0">${esc(h.catatan)}</p>` : (h.sumber === 'gemini' ? '<p class="kecil-teks abu" style="margin:6px 0 0">Dibaca oleh Gemini. Periksa sebelum menambahkan.</p>' : ''));
+      if (!baris.length) { $p('#psPesan').textContent = 'Tidak ada barang yang dikenali. Coba sebut nama barang dengan lebih jelas.'; bunyi('gagal'); return; }
+      bunyi('sukses');
+      $p('#psProses').textContent = `Masukkan ${baris.length} barang`;
+      $p('#psProses').onclick = masukkan;
+    } catch (e) {
+      $p('#psHasil').innerHTML = '';
+      if (e.sesiHabis) { tutup(); return keluar(true); }
+      $p('#psPesan').textContent = e.message;
+    }
+  };
+  const masukkan = () => {
+    const pilih = [...el.querySelectorAll('[data-ps]')].filter(c => c.checked).map(c => baris[Number(c.dataset.ps)]);
+    if (!pilih.length) return ($p('#psPesan').textContent = 'Centang minimal satu barang.');
+    pilih.forEach(x => {
+      const ada = !x.curah && S.keranjang.find(k => k.produk_id === x.produk_id && !k.curah);
+      if (ada) ada.qty += x.qty; else S.keranjang.push(x);
+    });
+    tutup();
+    renderKeranjang(); goyangBar();
+    toast(`${pilih.length} barang masuk keranjang · total ${rp(totalKeranjang())}`);
+  };
+  const mulai = async () => {
+    $p('#psPesan').textContent = '';
+    $p('#psHasil').innerHTML = '';
+    $p('#psProses').textContent = 'Baca pesanan'; $p('#psProses').onclick = proses;
+    $p('#psMik').classList.add('dengar'); $p('#psGelombang').classList.add('dengar');
+    $p('#psStatus').textContent = 'Mendengarkan… bicara sekarang';
+    try {
+      const teks = await dengar(t => { $p('#psTeks').value = t; });
+      if (teks) $p('#psTeks').value = teks;
+      $p('#psStatus').textContent = 'Ketuk mikrofon untuk bicara lagi';
+      if ($p('#psTeks').value.trim()) proses();
+    } catch (e) {
+      $p('#psStatus').textContent = 'Ketuk mikrofon untuk mencoba lagi';
+      $p('#psPesan').textContent = e.message;
+    } finally {
+      $p('#psMik').classList.remove('dengar'); $p('#psGelombang').classList.remove('dengar');
+    }
+  };
+  $p('#psProses').onclick = proses;
+  $p('#psMik').onclick = () => ($p('#psMik').classList.contains('dengar') ? berhentiDengar() : mulai());
+  if (PengenalSuara) mulai();
+  else { $p('#psDengar').classList.add('hidden'); $p('#psPesan').textContent = 'HP ini belum mendukung pengenalan suara di aplikasi. Ketik pesanan, atau tekan ikon mikrofon di keyboard.'; $p('#psTeks').focus(); }
+}
+
+/* ---------- Tanya AI di Beranda ---------- */
+async function tanyaAi(pertanyaan) {
+  const q = (pertanyaan || $('inTanya').value).trim();
+  if (!q) return toast('Tulis atau ucapkan pertanyaan dulu');
+  if (!S.usaha.ai_aktif) return ($('jawabAi').innerHTML = '<div class="jawab-ai">Asisten AI belum aktif. Pasang kunci Gemini di <b>Atur › Asisten suara AI</b>.</div>');
+  if (!navigator.onLine) return ($('jawabAi').innerHTML = '<div class="jawab-ai">Tanya AI butuh internet.</div>');
+  $('inTanya').value = q;
+  $('jawabAi').innerHTML = '<div class="jawab-ai"><div class="kerangka" style="height:14px;width:90%"></div><div class="kerangka" style="height:14px;width:70%;margin-top:8px"></div><div class="kerangka" style="height:14px;width:80%;margin-top:8px"></div></div>';
+  try {
+    const r = await api('tanyaAi', { pertanyaan: q });
+    S.jawabTerakhir = r.jawaban;
+    $('jawabAi').innerHTML = `<div class="jawab-ai"><b>${esc(q)}</b>\n\n${esc(r.jawaban)}
+      <div class="baris"><button class="kecil tetap" id="btnBacakan"><svg class="ik" aria-hidden="true"><use href="#i-suara"/></svg> Bacakan</button><span class="kecil-teks abu" style="text-align:right">Jawaban AI bisa keliru, cek angka di laporan.</span></div></div>`;
+    $('btnBacakan').onclick = () => ucapkan(S.jawabTerakhir);
+  } catch (e) {
+    if (e.sesiHabis) return keluar(true);
+    $('jawabAi').innerHTML = `<div class="jawab-ai utang">${esc(e.message)}</div>`;
+  }
+}
+async function tanyaDenganSuara() {
+  const b = $('btnTanyaSuara');
+  if (b.classList.contains('dengar')) return berhentiDengar();
+  b.classList.add('dengar'); b.style.background = '#fce7f3';
+  try {
+    const t = await dengar(x => { $('inTanya').value = x; });
+    if (t) tanyaAi(t);
+  } catch (e) { toast(e.message, 3500); }
+  finally { b.classList.remove('dengar'); b.style.background = ''; }
+}
+
+/* ---------- Pengaturan kunci Gemini (pemilik) ---------- */
+function bukaAsistenAi() {
+  const aktif = !!S.usaha.ai_aktif;
+  bukaModal(`<h3><svg class="ik" aria-hidden="true"><use href="#i-mik"/></svg> Asisten suara AI</h3>
+    <div class="kotak-pin" style="text-align:left;padding:12px 14px"><b>${aktif ? 'Aktif · memakai Google Gemini' : 'Belum aktif'}</b>
+      <p class="kecil-teks abu" style="margin:4px 0 0">${aktif ? 'Kasir bisa memesan dengan suara, dan Anda bisa bertanya tentang usaha di Beranda.' : 'Tanpa AI, pesanan suara tetap jalan dengan pembaca sederhana. Dengan Gemini, ucapan bebas (termasuk bahasa daerah) lebih mudah dipahami.'}</p></div>
+    <ol class="kecil-teks" style="padding-left:18px;line-height:1.6">
+      <li>Buka <b>aistudio.google.com/apikey</b> dengan akun Google warung.</li>
+      <li>Tekan <b>Create API key</b>, lalu salin kuncinya.</li>
+      <li>Tempel di bawah dan tekan Simpan. Kunci diuji dulu, lalu disimpan di server (tidak tersimpan di HP).</li></ol>
+    <label>Kunci API Gemini</label><input id="aiKunci" type="password" autocomplete="off" placeholder="${aktif ? 'Kosongkan bila tidak diganti' : 'Tempel kunci di sini'}">
+    <p class="kecil-teks abu">Yang dikirim ke Google: ucapan pesanan, nama &amp; harga barang, dan ringkasan angka usaha saat bertanya. Nama dan nomor HP pelanggan tidak dikirim.</p>
+    <p id="aiPesan" class="kecil-teks utang"></p>
+    <div class="baris">${aktif ? '<button class="bahaya" id="aiHapus">Matikan</button>' : '<button data-tutup>Batal</button>'}<button class="utama" id="aiSimpan">Simpan</button></div>`);
+  const simpan = async data => {
+    if (!navigator.onLine) return ($('aiPesan').textContent = 'Butuh internet.');
+    try {
+      S.usaha = Object.assign({}, S.usaha, await denganLoading(data.hapus ? 'Mematikan asisten…' : 'Menguji kunci ke Gemini…', () => api('simpanKunciAi', data)));
+      await simpanMaster();
+      tutupModal(); toast(S.usaha.ai_aktif ? 'Asisten AI aktif' : 'Asisten AI dimatikan');
+    } catch (e) { $('aiPesan').textContent = e.message; }
+  };
+  $('aiSimpan').onclick = () => { const k = $('aiKunci').value.trim(); if (!k) return aktif ? tutupModal() : ($('aiPesan').textContent = 'Tempel kuncinya dulu.'); simpan({ kunci: k }); };
+  if ($('aiHapus')) $('aiHapus').onclick = async () => { if (await konfirmasi('Matikan asisten AI?', 'Kunci Gemini dihapus dari server. Pesanan suara tetap bisa dipakai tanpa AI.', 'Matikan', true)) simpan({ hapus: true }); };
+}
+
 function renderSemua() {
   terapkanIdentitas();
   $('infoUsaha').textContent = [S.usaha.nama_usaha, S.usaha.alamat, S.usaha.tanggal_mulai ? 'Pembukuan sejak ' + tglIndo(S.usaha.tanggal_mulai) : ''].filter(Boolean).join(' · ');
-  renderProduk(); renderKeranjang(); renderPelanggan(); renderStok(); renderStatus();
+  renderSapaan(); renderKeranjang(); renderPelanggan(); renderStok(); renderStatus(); renderBeranda();
 }
 
 function pasangEvent() {
@@ -1985,6 +2413,15 @@ function pasangEvent() {
     else if (miripBarcode(q)) { e.target.value = ''; renderProduk(); barcodeTakDikenal(q, x => tambahKeKeranjang(x.id)); }
   });
   $('btnScan').onclick = () => bukaScan(p => tambahKeKeranjang(p.id));
+  $('btnSuara').onclick = bukaPesananSuara;
+  $('barKeranjang').onclick = bukaLembar;
+  $('btnTutupLembar').onclick = tutupLembar;
+  $('btnTutupLembar2').onclick = tutupLembar;
+  $('lembarKeranjang').addEventListener('click', e => { if (e.target.id === 'lembarKeranjang') tutupLembar(); });
+  $('btnTanya').onclick = () => tanyaAi();
+  $('inTanya').addEventListener('keydown', e => { if (e.key === 'Enter') tanyaAi(); });
+  $('btnTanyaSuara').onclick = tanyaDenganSuara;
+  $('btnAsistenAi').onclick = bukaAsistenAi;
   $('btnTutupScan').onclick = tutupScan;
   $('btnSenter').onclick = nyalakanSenter;
   $('btnScanManual').onclick = kirimScanManual;
@@ -2031,6 +2468,9 @@ function pasangEvent() {
     if (!t) return;
     const d = t.dataset;
     if (d.produk) tambahKeKeranjang(d.produk);
+    else if (d.kat) { S.kategoriAktif = d.kat; renderProduk(); }
+    else if (d.keTab) bukaTab(d.keTab);
+    else if (d.saran) tanyaAi(d.saran);
     else if (d.qtyKetik !== undefined) ketikJumlah(Number(d.qtyKetik));
     else if (d.curahUbah !== undefined) { const x = S.keranjang[Number(d.curahUbah)]; const p = produkById(x.produk_id); if (p) bukaCurah(p, Number(d.curahUbah)); }
     else if (d.curahHapus !== undefined) { S.keranjang.splice(Number(d.curahHapus), 1); renderKeranjang(); }
@@ -2091,7 +2531,8 @@ function tutupSplash(mulaiPada) {
   S.sesi = await DB.get('sesi');
   const m = (await DB.get('master')) || {};
   S.produk = m.produk || []; S.pelanggan = m.pelanggan || []; S.supplier = m.supplier || [];
-  S.akunBiaya = m.akunBiaya || []; S.usaha = m.usaha || {};
+  S.akunBiaya = m.akunBiaya || []; S.usaha = m.usaha || {}; S.terlaris = m.terlaris || [];
+  try { S.beranda = JSON.parse(localStorage.getItem('beranda') || 'null'); } catch (e) { S.beranda = null; }
   S.outbox = ((await DB.outboxAll()) || []).sort((a, b) => a.dibuat.localeCompare(b.dibuat));
   if (S.sesi) { masukAplikasi(); sinkron(true); }
   else {
