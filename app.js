@@ -1646,13 +1646,52 @@ async function muatLaporan() {
   }
 }
 
+/** Pemilik menandatangani paket laporan periode yang sedang ditampilkan, dengan PIN */
+function bukaTtdLaporan() {
+  const dari = $('tglDari').value, sampai = $('tglSampai').value;
+  if (!navigator.onLine) return toast('Menandatangani butuh internet');
+  if (dari > sampai) return toast('Periksa tanggal laporan dulu');
+  const L = S.laporanCache && S.laporanCache.kunci === dari + '|' + sampai ? S.laporanCache.data : null;
+  const el = dialog(`<h4><svg class="ik" aria-hidden="true"><use href="#i-edit"/></svg> Tandatangani laporan</h4>
+    <p class="kecil-teks" style="margin:0 0 8px">Paket laporan keuangan SAK EMKM periode <b>${esc(tglIndo(dari))}</b> s.d. <b>${esc(tglIndo(sampai))}</b> akan ditandatangani secara elektronik atas nama <b>${esc((S.usaha.nama_pemilik || S.sesi.user.nama))}</b>.</p>
+    ${L && L.ttd ? `<p class="kecil-teks abu" style="margin:0 0 8px">Periode ini sudah ditandatangani (${esc(L.ttd.id)}). Menandatangani lagi akan menggantikan yang lama.</p>` : ''}
+    <ul class="kecil-teks abu" style="padding-left:18px;margin:0 0 8px;line-height:1.5"><li>Kode QR muncul di atas nama pada laporan dan bisa dipindai untuk cek keaslian.</li>
+      <li>Bila data periode ini berubah sesudahnya, pemindai QR akan melihat tanda "data sudah berubah".</li></ul>
+    <label>Masukkan PIN Anda</label><input id="ttdPin" type="password" inputmode="numeric" autocomplete="current-password">
+    <p id="ttdPesan" class="kecil-teks utang"></p>
+    <div class="baris"><button id="ttdBatal">Batal</button><button class="utama" id="ttdOk">Tandatangani</button></div>`);
+  const pin = el.querySelector('#ttdPin'); pin.focus();
+  el.querySelector('#ttdBatal').onclick = () => el.remove();
+  const kirim = async () => {
+    if (!pin.value) return (el.querySelector('#ttdPesan').textContent = 'PIN wajib diisi.');
+    try {
+      await denganLoading('Menandatangani laporan…', async () => {
+        if (S.outbox.length) await sinkron();
+        await api('tandatanganiLaporan', { dari, sampai, pin: pin.value });
+      });
+      el.remove();
+      S.laporanCache = null;   // muat ulang agar laporan membawa QR terbaru
+      if ($('jenisLaporan').value === 'ringkasan') $('jenisLaporan').value = 'paket';
+      await muatLaporan();
+      toast('Laporan sudah ditandatangani');
+    } catch (e) {
+      if (e.sesiHabis) { el.remove(); return keluar(true); }
+      el.querySelector('#ttdPesan').textContent = e.message; pin.select();
+    }
+  };
+  el.querySelector('#ttdOk').onclick = kirim;
+  pin.addEventListener('keydown', e => { if (e.key === 'Enter') kirim(); });
+}
+
 function renderPeringatan(L) {
   const w = [];
   if (!L.cek.seimbang) w.push(`Neraca tidak seimbang (selisih ${rp(L.cek.selisih_neraca)}). Periksa sheet Jurnal.`);
   if (L.cek.kas_negatif.length) w.push(`Saldo ${L.cek.kas_negatif.join(' & ')} minus. Kemungkinan ada penerimaan yang belum dicatat, atau pengeluaran dicatat dari sumber yang salah (laci vs bank).`);
   if (Math.abs(L.cek.selisih_persediaan) >= 100) w.push(`Nilai persediaan di buku berbeda ${rp(L.cek.selisih_persediaan)} dari rincian stok. Biasanya karena stok/harga modal diubah langsung di Sheet.`);
   if (L.dari < L.mulai) w.push(`Pembukuan dimulai ${tglIndo(L.mulai)}; data sebelum tanggal itu tidak ada.`);
-  return w.map(x => `<div class="peringatan tidak-cetak"><svg class="ik" aria-hidden="true"><use href="#i-rusak"/></svg> ${esc(x)}</div>`).join('');
+  if (L.ttd_berubah) w.push(`Laporan periode ini pernah ditandatangani (${L.ttd_berubah.id}), tetapi datanya sudah berubah sesudahnya. Tekan "Tandatangani laporan" lagi agar tanda tangan sesuai data terbaru.`);
+  const ok = L.ttd ? `<div class="peringatan ttd-ok tidak-cetak"><svg class="ik" aria-hidden="true"><use href="#i-cek"/></svg> Sudah ditandatangani elektronik · ${esc(L.ttd.id)}. Kode QR di bawah nama bisa dipindai untuk cek keaslian.</div>` : '';
+  return ok + w.map(x => `<div class="peringatan tidak-cetak"><svg class="ik" aria-hidden="true"><use href="#i-rusak"/></svg> ${esc(x)}</div>`).join('');
 }
 
 function renderRingkasan(r) {
@@ -1671,12 +1710,35 @@ function renderRingkasan(r) {
 function dok(L, judul, periodeTeks, isi, ttd = true) {
   const u = L.usaha;
   return `<div class="dokumen">
-    <div class="kop"><b>${esc((u.nama_usaha || 'Warung Sedulur').toUpperCase())}</b><br>
-      <span>${esc(u.alamat || '')}${u.hp ? ' · ' + esc(u.hp) : ''}</span></div>
+    <div class="kop">
+      <img class="kop-logo" src="${esc(logoAktif())}" alt="Logo ${esc(u.nama_usaha || 'Warung Sedulur')}">
+      <div class="kop-teks">
+        <div class="kop-nama">${esc(u.nama_usaha || 'Warung Sedulur')}</div>
+        <div class="kop-sub">Usaha perorangan${u.nama_pemilik ? ' · Pemilik: ' + esc(u.nama_pemilik) : ''}</div>
+        <div class="kop-alamat">${[u.alamat ? esc(u.alamat) : '', u.hp ? '<span style="white-space:nowrap">WA ' + esc(hpTampil(u.hp)) + '</span>' : ''].filter(Boolean).join(' · ')}</div>
+      </div>
+      <div class="kop-label">Laporan Keuangan<b>SAK EMKM</b></div>
+    </div>
+    <div class="kop-garis" aria-hidden="true"><i></i></div>
     <h4>${esc(judul)}</h4><div class="periode">${esc(periodeTeks)}<br><small>(dalam Rupiah)</small></div>
     ${isi}
-    ${ttd ? `<div class="ttd"><div>${esc(tglIndo(L.sampai))}<br>Pemilik,<br><br><br><br><b>${esc(u.nama_pemilik || '')}</b></div></div>` : ''}
+    ${ttd ? blokTtd(L) : ''}
   </div>`;
+}
+/** 6281234567890 → 0812-3456-7890 untuk kop laporan */
+const hpTampil = hp => { const d = String(hp || '').replace(/\D/g, '').replace(/^62/, '0'); return d.length >= 10 ? d.replace(/^(\d{4})(\d{4})(\d+)$/, '$1-$2-$3') : d; };
+/** Blok tanda tangan: QR verifikasi di atas nama bila sudah ditandatangani elektronik, ruang kosong bila belum */
+function blokTtd(L) {
+  const u = L.usaha, t = L.ttd;
+  if (t && t.url && window.buatQrSvg) {
+    const w = new Date(t.waktu);
+    return `<div class="ttd ttd-qr"><div>${esc(tglIndo(L.sampai))}<br>Pemilik,
+      ${window.buatQrSvg(t.url, 92)}
+      <div class="ket-tte">Ditandatangani secara elektronik</div>
+      <b>${esc(t.penanda_tangan || u.nama_pemilik || '')}</b>
+      <div class="no-tte">${esc(t.id)} · ${w.toLocaleDateString('id-ID')} ${w.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB</div></div></div>`;
+  }
+  return `<div class="ttd"><div>${esc(tglIndo(L.sampai))}<br>Pemilik,<br><br><br><br><b>${esc(u.nama_pemilik || '')}</b></div></div>`;
 }
 const pPeriode = L => `Untuk periode ${tglIndo(L.dari)} s.d. ${tglIndo(L.sampai)}`;
 const pPer = L => `Per ${tglIndo(L.sampai)}`;
@@ -2457,6 +2519,7 @@ function pasangEvent() {
   $('inTanya').addEventListener('keydown', e => { if (e.key === 'Enter') tanyaAi(); });
   $('btnTanyaSuara').onclick = tanyaDenganSuara;
   $('btnAsistenAi').onclick = bukaAsistenAi;
+  $('btnTtdLaporan').onclick = bukaTtdLaporan;
   $('btnTutupScan').onclick = tutupScan;
   $('btnSenter').onclick = nyalakanSenter;
   $('btnScanManual').onclick = kirimScanManual;

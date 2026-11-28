@@ -86,9 +86,21 @@
 
   /* ---------- Dokumen laporan (A4) ---------- */
   .dokumen { --teks: #0f172a; --abu: #64748b; color: #0f172a; background: #fff; border: 1px solid var(--garis); border-radius: 6px; padding: 22px 20px; margin-bottom: 14px; font-size: 13px; line-height: 1.45; }
-  .dokumen .kop { text-align: center; border-bottom: 3px double var(--teks); padding-bottom: 8px; margin-bottom: 12px; }
-  .dokumen .kop b { font-size: 17px; letter-spacing: .5px; }
-  .dokumen h4 { text-align: center; margin: 4px 0 2px; font-size: 15px; text-transform: uppercase; }
+  /* Kop laporan: logo + identitas usaha + label SAK EMKM, garis aksen pink-ungu */
+  .dokumen .kop { display: flex; align-items: center; gap: 14px; padding-bottom: 10px; }
+  .dokumen .kop-logo { width: 58px; height: 58px; object-fit: contain; flex-shrink: 0; }
+  .dokumen .kop-teks { flex: 1; min-width: 0; }
+  .dokumen .kop-nama { font-size: 20px; font-weight: 800; letter-spacing: .3px; color: #2e1065; line-height: 1.15; text-transform: uppercase; }
+  .dokumen .kop-sub { font-size: 12px; color: #6d28d9; font-weight: 600; margin-top: 2px; }
+  .dokumen .kop-alamat { font-size: 11.5px; color: #475569; margin-top: 2px; }
+  .dokumen .kop-label { text-align: right; font-size: 10.5px; color: #6d28d9; line-height: 1.3; border-left: 2px solid #e9d5ff; padding-left: 10px; flex-shrink: 0; }
+  .dokumen .kop-label b { display: block; font-size: 13px; color: #2e1065; letter-spacing: .5px; }
+  .dokumen .kop-garis { height: 4px; border-radius: 2px; background: linear-gradient(90deg, #ec4899, #a855f7 55%, #7c3aed); margin-bottom: 2px; }
+  .dokumen .kop-garis i { display: block; height: 1px; background: #2e1065; position: relative; top: 7px; opacity: .55; }
+  .dokumen .kop-garis + h4 { margin-top: 18px; }
+  .dokumen .kop, .dokumen .kop-garis { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @media screen and (max-width: 430px) { .dokumen .kop-label { display: none; } .dokumen .kop-nama { font-size: 17px; } .dokumen .kop-logo { width: 46px; height: 46px; } }
+  .dokumen h4 { text-align: center; margin: 4px 0 2px; font-size: 15px; text-transform: uppercase; letter-spacing: .6px; color: #2e1065; }
   .dokumen .periode { text-align: center; margin-bottom: 12px; color: var(--abu); }
   .dokumen table { width: 100%; border-collapse: collapse; }
   .dokumen td, .dokumen th { padding: 4px 6px; vertical-align: top; }
@@ -101,6 +113,11 @@
   .dokumen td.i2 { padding-left: 36px; }
   .dokumen .ttd { margin-top: 28px; display: flex; justify-content: flex-end; text-align: center; }
   .dokumen .ttd div { min-width: 180px; }
+  .dokumen .ttd-qr svg { display: block; margin: 6px auto 2px; width: 92px; height: 92px; }
+  .dokumen .ttd-qr .ket-tte { font-size: 9.5px; color: #6d28d9; font-weight: 600; letter-spacing: .2px; }
+  .dokumen .ttd-qr b { text-decoration: underline; }
+  .dokumen .ttd-qr .no-tte { font-size: 9px; color: #64748b; margin-top: 2px; }
+  .peringatan.ttd-ok { background: #f3e8ff; color: #581c87; }
   .dokumen ol, .dokumen p { margin: 4px 0 8px; }
   .dokumen h5 { margin: 14px 0 4px; font-size: 13px; }
   .dokumen .catatan { font-size: 11px; color: var(--abu); margin-top: 6px; }
@@ -587,6 +604,7 @@
           <button class="utama" id="btnMuatLaporan">Tampilkan</button>
           <button id="btnCetakLaporan"><svg class="ik" aria-hidden="true"><use href="#i-cetak"/></svg> Cetak / PDF</button>
         </div>
+        <button id="btnTtdLaporan" class="khusus-pemilik garis" style="width:100%;margin-top:8px"><svg class="ik" aria-hidden="true"><use href="#i-edit"/></svg> Tandatangani laporan (TTE)</button>
       </div>
       <div id="peringatanLaporan"></div>
       <div id="isiLaporan"></div>
@@ -669,6 +687,7 @@
   <button id="btnTutupScan" style="width:100%;margin-top:10px">Selesai</button>
 </div></div>
 
+<script src="qr.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
