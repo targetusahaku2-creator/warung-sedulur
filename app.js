@@ -296,6 +296,7 @@ async function keluar(paksa) {
   await DB.del('sesi');
   $('layarApp').classList.add('hidden');
   $('layarLogin').classList.remove('hidden');
+  ulangAnimasiLogin();
 }
 
 function masukAplikasi() {
@@ -484,7 +485,7 @@ function teksStruk(trx) {
 
 function tampilkanStruk(trx) {
   const teks = teksStruk(trx);
-  bukaModal(`<h3>Transaksi tersimpan ✅</h3><div id="struk" class="struk">${esc(teks)}</div>
+  bukaModal(`<h3>Transaksi tersimpan <svg class="ik" aria-hidden="true"><use href="#i-cek"/></svg></h3><div id="struk" class="struk">${esc(teks)}</div>
     <div class="baris" style="margin-top:12px;flex-wrap:wrap">
       <button id="btnBagiStruk">Bagikan / Cetak</button><button id="btnWaStruk">WhatsApp</button>
       <button class="utama" data-tutup>Transaksi baru</button></div>
@@ -528,8 +529,8 @@ function kirimStrukWa(trx) {
   const el = dialog(`<h4>Kirim struk via WhatsApp</h4>
     <p class="kecil-teks abu" style="margin:0 0 14px">Apakah kontak WA pembeli sudah ada?</p>
     <div class="pilih-wa">
-      <button id="waDaftar"><span class="ikon">👥</span><span><b>Sudah, di daftar pelanggan</b><small>Pilih dari pelanggan warung</small></span></button>
-      <button id="waKontak"><span class="ikon">📱</span><span><b>Sudah, di kontak HP ini</b><small>Pilih sendiri di WhatsApp</small></span></button>
+      <button id="waDaftar"><span class="ikon"><svg class="ik" aria-hidden="true"><use href="#i-pelanggan"/></svg></span><span><b>Sudah, di daftar pelanggan</b><small>Pilih dari pelanggan warung</small></span></button>
+      <button id="waKontak"><span class="ikon"><svg class="ik" aria-hidden="true"><use href="#i-hp"/></svg></span><span><b>Sudah, di kontak HP ini</b><small>Pilih sendiri di WhatsApp</small></span></button>
       <button id="waBaru"><span class="ikon">⌨️</span><span><b>Belum ada</b><small>Ketik nomornya, bisa langsung disimpan</small></span></button>
     </div>
     <button id="waBatal" style="width:100%;margin-top:10px;background:none;color:var(--abu)">Batal</button>`);
@@ -633,7 +634,7 @@ function renderPelanggan() {
   $('daftarPelanggan').innerHTML = list.map(c => `
     <button class="kartu-user ${c.aktif === false ? 'mati' : ''}" data-pelanggan="${esc(c.id)}">
       <span class="avatar pel">${esc(inisial(c.nama))}</span>
-      <span class="isi"><b>${esc(c.nama)}</b><br><small>${c.hp ? '📱 ' + esc(c.hp) : 'belum ada nomor WA'}${c.catatan ? ' · ' + esc(c.catatan) : ''}</small></span>
+      <span class="isi"><b>${esc(c.nama)}</b><br><small>${c.hp ? '<svg class="ik" aria-hidden="true"><use href="#i-hp"/></svg> ' + esc(c.hp) : 'belum ada nomor WA'}${c.catatan ? ' · ' + esc(c.catatan) : ''}</small></span>
       <span class="saldo">${c.saldo_kasbon > 0 ? `<span class="utang rp">${rp(c.saldo_kasbon)}</span><br><small class="abu">kasbon</small>` : '<small class="status-on">lunas</small>'}</span>
     </button>`).join('') || '<p class="abu">Tidak ada pelanggan yang cocok.</p>';
 }
@@ -661,19 +662,19 @@ async function bukaDetailPelanggan(id) {
   if (!c) return;
   const sembunyi = c.aktif === false;
   bukaModal(`<div class="baris"><button class="tetap kecil" data-tutup>‹ Tutup</button><span></span>
-      <button class="tetap kecil" id="dpUbah">✏️ Ubah</button></div>
+      <button class="tetap kecil" id="dpUbah"><svg class="ik" aria-hidden="true"><use href="#i-edit"/></svg> Ubah</button></div>
     <div class="kepala-detail">
       <span class="avatar besar pel" style="margin:0 auto">${esc(inisial(c.nama))}</span>
       <h3>${esc(c.nama)}${sembunyi ? ' <small class="abu">(disembunyikan)</small>' : ''}</h3>
-      <div class="kecil-teks abu">${c.hp ? '📱 ' + esc(c.hp) : 'Belum ada nomor WA'}${c.catatan ? '<br>' + esc(c.catatan) : ''}</div>
+      <div class="kecil-teks abu">${c.hp ? '<svg class="ik" aria-hidden="true"><use href="#i-hp"/></svg> ' + esc(c.hp) : 'Belum ada nomor WA'}${c.catatan ? '<br>' + esc(c.catatan) : ''}</div>
     </div>
     <div class="mini" style="margin-top:12px;text-align:center"><small>Kasbon belum lunas</small>
       <b class="${c.saldo_kasbon > 0 ? 'utang' : 'status-on'}" style="font-size:24px">${c.saldo_kasbon > 0 ? rp(c.saldo_kasbon) : 'Lunas'}</b></div>
     <div class="aksi-detail">
-      ${c.saldo_kasbon > 0 ? `<button class="utama" data-bayar-kasbon="${esc(c.id)}">💵 Terima pembayaran kasbon</button>` : ''}
+      ${c.saldo_kasbon > 0 ? `<button class="utama" data-bayar-kasbon="${esc(c.id)}"><svg class="ik" aria-hidden="true"><use href="#i-uang"/></svg> Terima pembayaran kasbon</button>` : ''}
       <div class="baris">
-        ${c.hp ? `<button id="dpChat">💬 Chat WA</button>` : `<button id="dpTambahHp">📱 Tambah nomor WA</button>`}
-        ${c.saldo_kasbon > 0 && c.hp ? `<button data-tagih="${esc(c.id)}">🔔 Ingatkan kasbon</button>` : ''}
+        ${c.hp ? `<button id="dpChat"><svg class="ik" aria-hidden="true"><use href="#i-chat"/></svg> Chat WA</button>` : `<button id="dpTambahHp"><svg class="ik" aria-hidden="true"><use href="#i-hp"/></svg> Tambah nomor WA</button>`}
+        ${c.saldo_kasbon > 0 && c.hp ? `<button data-tagih="${esc(c.id)}"><svg class="ik" aria-hidden="true"><use href="#i-lonceng"/></svg> Ingatkan kasbon</button>` : ''}
       </div>
       ${pemilik() ? (sembunyi ? '<button id="dpAktif">Tampilkan lagi di daftar</button>'
         : `<button id="dpAktif" ${c.saldo_kasbon > 0 ? 'disabled title="Lunasi kasbon dulu"' : ''} style="background:none;color:var(--abu)">Sembunyikan pelanggan${c.saldo_kasbon > 0 ? ' (lunasi kasbon dulu)' : ''}</button>`) : ''}
@@ -758,8 +759,12 @@ const logoAktif = () => localStorage.getItem('logoUsaha') || 'logo.svg';
 
 /** Pasang logo & nama usaha ke semua tempat (splash, login, header, loading) */
 function terapkanIdentitas() {
-  const logo = logoAktif();
-  document.querySelectorAll('[data-logo]').forEach(i => { if (i.getAttribute('src') !== logo) i.src = logo; });
+  const kustom = localStorage.getItem('logoUsaha');
+  document.documentElement.classList.toggle('pakai-logo-kustom', !!kustom);   // logo bawaan = animasi S
+  document.querySelectorAll('[data-logo]').forEach(i => {
+    const src = kustom || i.dataset.logo || 'logo.svg';   // bawaan: logo.svg (dengan atap) atau logo-ikon.svg
+    if (i.getAttribute('src') !== src) i.src = src;
+  });
   const nama = S.usaha.nama_usaha || localStorage.getItem('namaUsaha') || 'Warung Sedulur';
   document.querySelectorAll('[data-nama-usaha]').forEach(e => { e.textContent = nama; });
   $('judulToko').textContent = nama;
@@ -809,9 +814,9 @@ function kecilkanLogo(file) {
 function bukaPengaturanUsaha() {
   const u = S.usaha;
   let logoBaru;   // undefined = tidak diubah, '' = kembali ke bawaan
-  bukaModal(`<h3>🏪 Pengaturan usaha</h3>
+  bukaModal(`<h3><svg class="ik" aria-hidden="true"><use href="#i-toko"/></svg> Pengaturan usaha</h3>
     <img id="puLogo" class="logo-pratinjau" src="${esc(logoAktif())}" alt="Logo usaha">
-    <div class="baris"><button id="puGanti">🖼️ Ganti logo</button><button id="puBawaan">Pakai logo bawaan</button></div>
+    <div class="baris"><button id="puGanti"><svg class="ik" aria-hidden="true"><use href="#i-gambar"/></svg> Ganti logo</button><button id="puBawaan">Pakai logo bawaan</button></div>
     <input type="file" id="puFile" accept="image/png,image/jpeg,image/webp" class="hidden">
     <p class="kecil-teks abu" style="text-align:center">Gambar dipotong persegi di bagian tengah. Logo ini dipakai di splash, layar masuk, header, dan loading.</p>
     <label>Nama usaha</label><input id="puNama" value="${esc(u.nama_usaha || '')}">
@@ -872,14 +877,14 @@ function renderStok() {
 let formKulakan = null;
 function bukaKulakan() {
   formKulakan = { items: [] };
-  bukaModal(`<h3>📦 Barang masuk (kulakan)</h3>
+  bukaModal(`<h3><svg class="ik" aria-hidden="true"><use href="#i-masuk"/></svg> Barang masuk (kulakan)</h3>
     <label>Supplier</label><select id="kSup">${opsiSupplier('', '— tanpa supplier / beli di pasar —')}</select>
     <div class="baris">
       <div><label>Pembayaran</label><select id="kMetode"><option value="TUNAI">Tunai dari laci</option><option value="TRANSFER">Transfer / e-wallet</option><option value="TEMPO">Tempo (utang)</option></select></div>
       <div><label>No. nota</label><input id="kNota" placeholder="opsional"></div>
     </div>
     <label>Tambah barang</label>
-    <div class="baris"><select id="kProduk">${opsiProduk()}</select><button class="tetap" id="kScan">📷</button></div>
+    <div class="baris"><select id="kProduk">${opsiProduk()}</select><button class="tetap" id="kScan"><svg class="ik" aria-hidden="true"><use href="#i-kamera"/></svg></button></div>
     <div style="margin-top:8px" class="kecil-teks abu baris-input"><span>Barang</span><span>Qty</span><span>Harga beli/satuan</span><span></span></div>
     <div id="kDaftar"></div>
     <div class="total"><span>Total nota</span><span id="kTotal" class="rp">Rp0</span></div>
@@ -921,7 +926,7 @@ async function simpanKulakan() {
 
 /* ---- Stok opname ---- */
 function bukaOpname() {
-  bukaModal(`<h3>📋 Stok opname</h3>
+  bukaModal(`<h3><svg class="ik" aria-hidden="true"><use href="#i-opname"/></svg> Stok opname</h3>
     <p class="kecil-teks abu">Hitung barang di rak, isi jumlah fisiknya. Barang yang dikosongkan tidak ikut diopname.</p>
     <input id="oCari" placeholder="Cari barang">
     <div class="opname-item kecil-teks abu" style="margin-top:8px"><span>Barang</span><span>Sistem</span><span>Fisik</span></div>
@@ -952,8 +957,8 @@ function bukaOpname() {
 
 /* ---- Penyesuaian ---- */
 function bukaPenyesuaian() {
-  bukaModal(`<h3>⚠️ Barang rusak / hilang</h3>
-    <label>Barang</label><div class="baris"><select id="pProduk">${opsiProduk()}</select><button class="tetap" id="pScan">📷</button></div>
+  bukaModal(`<h3><svg class="ik" aria-hidden="true"><use href="#i-rusak"/></svg> Barang rusak / hilang</h3>
+    <label>Barang</label><div class="baris"><select id="pProduk">${opsiProduk()}</select><button class="tetap" id="pScan"><svg class="ik" aria-hidden="true"><use href="#i-kamera"/></svg></button></div>
     <div class="baris">
       <div><label>Jumlah berkurang</label><input id="pQty" type="number" inputmode="numeric" value="1"></div>
       <div><label>Alasan</label><select id="pAlasan"><option value="RUSAK">Rusak</option><option value="KEDALUWARSA">Kedaluwarsa</option><option value="HILANG">Hilang</option>
@@ -974,7 +979,7 @@ function bukaPenyesuaian() {
 /* ---- Supplier ---- */
 function bukaSupplier() {
   const list = S.supplier.slice().sort((a, b) => b.saldo_utang - a.saldo_utang || a.nama.localeCompare(b.nama));
-  bukaModal(`<h3>🚚 Supplier</h3>
+  bukaModal(`<h3><svg class="ik" aria-hidden="true"><use href="#i-truk"/></svg> Supplier</h3>
     ${list.map(s => `<div class="daftar-item"><div class="isi"><b>${esc(s.nama)}</b><br><small>${esc(s.hp || '')}</small></div>
       <span class="${s.saldo_utang > 0 ? 'utang' : ''} rp">${rp(s.saldo_utang)}</span>
       ${pemilik() && s.saldo_utang > 0 ? `<button class="kecil" data-bayar-utang="${esc(s.id)}">Bayar</button>` : ''}</div>`).join('') || '<p class="abu">Belum ada supplier.</p>'}
@@ -991,7 +996,7 @@ function bukaSupplier() {
 
 function bukaBayarUtang(id) {
   if (!id) { const s = S.supplier.find(x => x.saldo_utang > 0); id = s ? s.id : ''; }
-  bukaModal(`<h3>💸 Bayar utang supplier</h3>
+  bukaModal(`<h3><svg class="ik" aria-hidden="true"><use href="#i-uang"/></svg> Bayar utang supplier</h3>
     <label>Supplier</label><select id="uSup">${opsiSupplier(id)}</select>
     <label>Jumlah</label><input id="uJumlah" type="number" inputmode="numeric">
     <label>Dibayar dari</label><select id="uSumber"><option value="KAS">Kas (laci)</option><option value="BANK">Bank / e-wallet</option></select>
@@ -1014,7 +1019,7 @@ function bukaProduk(id) {
   const p = id ? produkById(id) : { nama: '', barcode: '', kategori: '', satuan: 'pcs', harga_jual: '', stok_min: 0 };
   bukaModal(`<h3>${id ? 'Ubah produk' : 'Produk baru'}</h3>
     <label>Nama</label><input id="fNama" value="${esc(p.nama)}">
-    <label>Barcode</label><div class="baris"><input id="fBarcode" value="${esc(p.barcode)}" inputmode="numeric"><button class="tetap" id="fScan">📷</button></div>
+    <label>Barcode</label><div class="baris"><input id="fBarcode" value="${esc(p.barcode)}" inputmode="numeric"><button class="tetap" id="fScan"><svg class="ik" aria-hidden="true"><use href="#i-kamera"/></svg></button></div>
     <div class="baris"><div><label>Kategori</label><input id="fKat" value="${esc(p.kategori)}"></div><div><label>Satuan</label><input id="fSat" value="${esc(p.satuan)}"></div></div>
     <div class="baris"><div><label>Harga jual</label><input id="fHarga" type="number" inputmode="numeric" value="${p.harga_jual}"></div>
       <div><label>Stok minimum</label><input id="fMin" type="number" inputmode="numeric" value="${p.stok_min}"></div></div>
@@ -1052,11 +1057,11 @@ async function bukaScanBebas(onKode) {
 
 /* ---- Riwayat stok (perlu internet) ---- */
 async function bukaRiwayat() {
-  bukaModal('<h3>🕘 Riwayat stok</h3><p>Memuat…</p>');
+  bukaModal('<h3><svg class="ik" aria-hidden="true"><use href="#i-riwayat"/></svg> Riwayat stok</h3><p>Memuat…</p>');
   try {
     const rows = await denganLoading('Memuat riwayat…', () => api('mutasi', { limit: 100 }));
     const label = { JUAL: 'Terjual', MASUK: 'Masuk', OPNAME: 'Opname', RUSAK: 'Rusak', HILANG: 'Hilang', KEDALUWARSA: 'Kedaluwarsa', PAKAI_SENDIRI: 'Dipakai sendiri', SALDO_AWAL: 'Saldo awal' };
-    $('isiModal').innerHTML = `<h3>🕘 Riwayat stok (100 terakhir)</h3>` + rows.map(r => `
+    $('isiModal').innerHTML = `<h3><svg class="ik" aria-hidden="true"><use href="#i-riwayat"/></svg> Riwayat stok (100 terakhir)</h3>` + rows.map(r => `
       <div class="daftar-item"><div class="isi"><b>${esc(r.nama)}</b> <small>· ${esc(label[r.jenis] || r.jenis)}</small><br>
         <small>${new Date(r.waktu).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })} · ${esc(r.petugas)}${r.keterangan ? ' · ' + esc(r.keterangan) : ''}</small></div>
         <span class="${r.qty < 0 ? 'utang' : 'plus'}">${r.qty > 0 ? '+' : ''}${r.qty}</span><small class="abu">→ ${r.stok_sesudah}</small></div>`).join('')
@@ -1070,7 +1075,7 @@ async function bukaRiwayat() {
  * BUKU: catat keuangan (pemilik)
  * ============================================================ */
 function bukaCatat(jenis) {
-  const judul = { BEBAN: '🧾 Catat biaya', PRIVE: '👛 Ambil uang untuk pribadi', SETOR_MODAL: '💰 Setor modal', PINDAH_KAS: '🔁 Pindah dana kas ↔ bank' }[jenis];
+  const judul = { BEBAN: '<svg class="ik" aria-hidden="true"><use href="#i-biaya"/></svg> Catat biaya', PRIVE: '<svg class="ik" aria-hidden="true"><use href="#i-dompet"/></svg> Ambil uang untuk pribadi', SETOR_MODAL: '<svg class="ik" aria-hidden="true"><use href="#i-koin"/></svg> Setor modal', PINDAH_KAS: '<svg class="ik" aria-hidden="true"><use href="#i-pindah"/></svg> Pindah dana kas ↔ bank' }[jenis];
   const sumberLabel = { BEBAN: 'Dibayar dari', PRIVE: 'Diambil dari', SETOR_MODAL: 'Disetor ke', PINDAH_KAS: 'Dari' }[jenis];
   bukaModal(`<h3>${judul}</h3>
     ${jenis === 'BEBAN' ? `<label>Jenis biaya</label><select id="cAkun">${S.akunBiaya.map(a => `<option value="${a.kode}">${esc(a.nama)}</option>`).join('')}</select>` : ''}
@@ -1093,7 +1098,7 @@ function bukaCatat(jenis) {
 }
 
 function bukaAset() {
-  bukaModal(`<h3>🧊 Peralatan baru (aset tetap)</h3>
+  bukaModal(`<h3><svg class="ik" aria-hidden="true"><use href="#i-peralatan"/></svg> Peralatan baru (aset tetap)</h3>
     <p class="kecil-teks abu">Untuk barang tahan lama seperti etalase, kulkas, timbangan, rak. Nilainya disusutkan tiap bulan.</p>
     <label>Nama peralatan</label><input id="aNama">
     <div class="baris"><div><label>Harga beli</label><input id="aHarga" type="number" inputmode="numeric"></div>
@@ -1152,7 +1157,7 @@ function renderPeringatan(L) {
   if (L.cek.kas_negatif.length) w.push(`Saldo ${L.cek.kas_negatif.join(' & ')} minus. Kemungkinan ada penerimaan yang belum dicatat, atau pengeluaran dicatat dari sumber yang salah (laci vs bank).`);
   if (Math.abs(L.cek.selisih_persediaan) >= 100) w.push(`Nilai persediaan di buku berbeda ${rp(L.cek.selisih_persediaan)} dari rincian stok. Biasanya karena stok/harga modal diubah langsung di Sheet.`);
   if (L.dari < L.mulai) w.push(`Pembukuan dimulai ${tglIndo(L.mulai)}; data sebelum tanggal itu tidak ada.`);
-  return w.map(x => `<div class="peringatan tidak-cetak">⚠️ ${esc(x)}</div>`).join('');
+  return w.map(x => `<div class="peringatan tidak-cetak"><svg class="ik" aria-hidden="true"><use href="#i-rusak"/></svg> ${esc(x)}</div>`).join('');
 }
 
 function renderRingkasan(r) {
@@ -1352,7 +1357,7 @@ function konfirmasi(judul, teks, labelOk, bahaya) {
 /* ---- Ganti PIN saya ---- */
 function bukaGantiPin(wajib) {
   S.modalTerkunci = !!wajib;
-  bukaModal(`<h3>🔑 ${wajib ? 'Buat PIN baru Anda' : 'Ganti PIN saya'}</h3>
+  bukaModal(`<h3><svg class="ik" aria-hidden="true"><use href="#i-kunci"/></svg> ${wajib ? 'Buat PIN baru Anda' : 'Ganti PIN saya'}</h3>
     ${wajib ? '<div class="peringatan">Demi keamanan, ganti PIN awal dari pemilik sebelum memakai aplikasi.</div>' : ''}
     <label>PIN ${wajib ? 'awal (dari pemilik)' : 'saat ini'}</label><input id="gpLama" type="password" inputmode="numeric" autocomplete="current-password">
     <label>PIN baru (4–8 angka)</label><input id="gpBaru" type="password" inputmode="numeric" autocomplete="new-password">
@@ -1388,7 +1393,7 @@ async function bukaKelolaPengguna() {
     KP.daftar = await denganLoading('Memuat pengguna…', () => api('daftarPengguna'));
   } catch (e) { return toast(e.message); }
   const aktif = KP.daftar.filter(u => u.aktif).length;
-  bukaModal(`<div class="baris" style="margin-bottom:12px"><h3 style="margin:0">👥 Kelola pengguna</h3><button class="tetap kecil" data-tutup aria-label="Tutup">✕</button></div>
+  bukaModal(`<div class="baris" style="margin-bottom:12px"><h3 style="margin:0"><svg class="ik" aria-hidden="true"><use href="#i-pelanggan"/></svg> Kelola pengguna</h3><button class="tetap kecil" data-tutup aria-label="Tutup">✕</button></div>
     <div class="ringkas-user"><div><b>${KP.daftar.length}</b><small>pengguna</small></div><div><b>${aktif}</b><small>aktif</small></div><div><b>${KP.daftar.length - aktif}</b><small>nonaktif</small></div></div>
     <input id="kpCari" placeholder="Cari nama atau username" value="${esc(KP.cari)}">
     <div class="chips">${[['SEMUA', 'Semua'], ['PEMILIK', 'Pemilik'], ['KASIR', 'Kasir'], ['STOK', 'Petugas Stok'], ['NONAKTIF', 'Nonaktif']]
@@ -1476,7 +1481,7 @@ function bukaFormPengguna() {
     if (data.pin !== $('fpPin2').value) return pesan('Ulangi PIN belum sama.');
     try {
       await denganLoading('Menyimpan pengguna…', () => api('simpanPengguna', data));
-      tampilkanPinUntukDibagikan(data.nama, data.username, data.pin, data.peran, data.wajib_ganti_pin, 'Pengguna ditambahkan ✅');
+      tampilkanPinUntukDibagikan(data.nama, data.username, data.pin, data.peran, data.wajib_ganti_pin, 'Pengguna ditambahkan');
     } catch (e) { pesan(e.message); }
   };
 }
@@ -1485,7 +1490,7 @@ function bukaFormPengguna() {
 function tampilkanPinUntukDibagikan(nama, username, pin, peran, wajib, judul) {
   const pesan = `Halo ${nama}, ini akun aplikasi ${S.usaha.nama_usaha || 'Warung Sedulur'}:\nUsername: ${username}\nPIN: ${pin}\n` +
     (wajib ? 'Anda akan diminta membuat PIN baru saat pertama masuk.' : 'Jaga kerahasiaan PIN ini.');
-  bukaModal(`<h3>${esc(judul)}</h3>
+  bukaModal(`<h3><svg class="ik" aria-hidden="true"><use href="#i-cek"/></svg> ${esc(judul)}</h3>
     <p class="kecil-teks abu" style="margin:0">Serahkan langsung kepada ${esc(nama)}. PIN ini <b>hanya tampil sekali</b> dan tidak bisa dilihat lagi.</p>
     <div class="kotak-pin"><div class="kecil-teks abu">Username</div><div style="font-size:20px;font-weight:800">${esc(username)}</div>
       <div class="kecil-teks abu" style="margin-top:10px">PIN ${wajib ? 'awal' : ''}</div><div class="angka">${esc(pin)}</div>
@@ -1512,7 +1517,7 @@ async function bukaDetailPengguna(username) {
     <p id="dpPesan" class="kecil-teks utang"></p>
     <button class="utama" id="dpSimpan" style="width:100%">Simpan perubahan</button>
     <div class="aksi-detail">
-      ${u.aktif ? `<button id="dpReset">🔑 Reset PIN</button>` : ''}
+      ${u.aktif ? `<button id="dpReset"><svg class="ik" aria-hidden="true"><use href="#i-kunci"/></svg> Reset PIN</button>` : ''}
       ${saya ? '<p class="kecil-teks abu" style="margin:0">Akun Anda sendiri tidak bisa dinonaktifkan. Ganti PIN Anda lewat menu Atur → Ganti PIN saya.</p>'
         : u.aktif ? '<button class="bahaya" id="dpAktif">Nonaktifkan pengguna</button>' : '<button class="utama" id="dpAktif">Aktifkan kembali</button>'}
     </div>
@@ -1532,7 +1537,7 @@ async function bukaDetailPengguna(username) {
     try {
       const r = await denganLoading('Membuat PIN baru…', () => api('resetPin', { username }));
       KP.daftar = await api('daftarPengguna');
-      tampilkanPinUntukDibagikan(u.nama, username, r.pin, u.peran, true, 'PIN direset ✅');
+      tampilkanPinUntukDibagikan(u.nama, username, r.pin, u.peran, true, 'PIN direset');
     } catch (e) { $('dpPesan').textContent = e.message; }
   };
   if ($('dpAktif')) $('dpAktif').onclick = async () => {
@@ -1648,9 +1653,21 @@ function pasangEvent() {
   setInterval(() => sinkron(), 60000);
 }
 
+/** Putar ulang animasi logo S (dua lengkung bertemu, atap turun) di layar masuk */
+function ulangAnimasiLogin() {
+  const svg = document.querySelector('#layarLogin .logo-anim');
+  if (!svg) return;
+  svg.classList.remove('masuk');
+  void svg.getBoundingClientRect();   // paksa browser mengulang animasi
+  svg.classList.add('masuk');
+}
+
 function tutupSplash(mulaiPada) {
-  // splash tampil minimal 1,4 detik agar animasinya terlihat utuh
-  setTimeout(() => $('splash').classList.add('selesai'), Math.max(0, 1400 - (Date.now() - mulaiPada)));
+  // splash tampil minimal 1,9 detik agar animasi S & atap terlihat utuh
+  setTimeout(() => {
+    $('splash').classList.add('selesai');
+    if (!$('layarLogin').classList.contains('hidden')) ulangAnimasiLogin();
+  }, Math.max(0, 1900 - (Date.now() - mulaiPada)));
 }
 
 (async function mulai() {

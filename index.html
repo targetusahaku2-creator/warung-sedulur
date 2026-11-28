@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#a21caf">
+<meta name="theme-color" content="#3C3489">
 <title>Warung Sedulur</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="icon" href="logo-ikon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
   :root {
@@ -114,7 +114,7 @@
   button.utama { background: var(--grad); box-shadow: 0 6px 16px rgba(168,85,247,.35); }
   button.bahaya { background: linear-gradient(135deg,#fb7185,#e11d48); }
   header { background: var(--grad); box-shadow: 0 6px 20px rgba(124,58,237,.25); border-radius: 0 0 22px 22px; padding: 12px 16px; }
-  header .logo-kecil { width: 36px; height: 36px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+  header .logo-kecil { width: 38px; height: 38px; border-radius: 11px; border: 1.5px solid rgba(255,255,255,.55); box-shadow: 0 2px 8px rgba(0,0,0,.15); }
   header h1 { font-weight: 800; letter-spacing: .2px; }
   .kartu { border: 0; border-radius: 20px; box-shadow: var(--bayang); }
   .produk { border: 0; border-radius: 16px; box-shadow: 0 3px 12px rgba(147,51,234,.08); }
@@ -135,15 +135,17 @@
   /* Login */
   #layarLogin { text-align: center; }
   #layarLogin .kartu { text-align: left; }
-  #layarLogin .logo-besar { width: 110px; height: 110px; border-radius: 50%; box-shadow: 0 10px 30px rgba(168,85,247,.35); border: 4px solid #fff; margin-top: 10px; }
+  #layarLogin .logo-besar { width: 116px; height: 116px; margin: 10px auto 0; }
+  #layarLogin .logo-besar > * { width: 116px; height: 116px; border-radius: 26%; box-shadow: 0 12px 30px rgba(60,52,137,.35); display: block; }
   #layarLogin h2 { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 26px; font-weight: 800; margin: 12px 0 4px; }
 
   /* ---------- Splash screen ---------- */
   #splash { position: fixed; inset: 0; z-index: 100; background: var(--grad); display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; transition: opacity .5s ease, visibility .5s; }
   #splash.selesai { opacity: 0; visibility: hidden; }
   #splash .wadah-logo { position: relative; width: 156px; height: 156px; animation: muncul .7s cubic-bezier(.2,1.4,.4,1) both; }
-  #splash .wadah-logo img { width: 156px; height: 156px; border-radius: 50%; border: 5px solid rgba(255,255,255,.85); box-shadow: 0 18px 40px rgba(46,16,101,.35); animation: ayun 2.4s ease-in-out .7s infinite; }
-  #splash .wadah-logo::after { content: ""; position: absolute; inset: -14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.5); animation: denyut 1.8s ease-out infinite; }
+  #splash .wadah-logo > * { width: 156px; height: 156px; border-radius: 26%; box-shadow: 0 18px 40px rgba(46,16,101,.35); display: block; }
+  #splash .wadah-logo img { animation: ayun 2.4s ease-in-out .7s infinite; }
+  #splash .wadah-logo::after { content: ""; position: absolute; inset: -14px; border-radius: 32%; border: 2px solid rgba(255,255,255,.5); animation: denyut 1.8s ease-out infinite; }
   #splash h1 { margin: 26px 0 4px; font-size: 28px; font-weight: 800; letter-spacing: .5px; animation: muncul .7s .15s both; }
   #splash p { margin: 0; opacity: .9; font-size: 14px; animation: muncul .7s .3s both; }
   #splash .bar { width: 160px; height: 6px; border-radius: 99px; background: rgba(255,255,255,.25); margin-top: 28px; overflow: hidden; }
@@ -161,7 +163,26 @@
     background: conic-gradient(from 0deg, #ec4899, #a855f7, #7c3aed, transparent 75%);
     -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 5px));
     animation: putar .9s linear infinite; }
-  #loading img { width: 72px; height: 72px; border-radius: 50%; animation: detak 1.2s ease-in-out infinite; }
+  #loading .cincin > * { width: 72px; height: 72px; border-radius: 24%; display: block; }
+  #loading img { animation: detak 1.2s ease-in-out infinite; }
+  html:not(.pakai-logo-kustom) #loading .cincin::before { display: none; }   /* logo bawaan bergerak sendiri, tanpa cincin */
+  html:not(.pakai-logo-kustom) #loading .cincin > svg { width: 92px; height: 92px; }
+
+  /* ---------- Logo S: dua lengkung saling mengisi teluk ---------- */
+  .logo-kustom { display: none !important; }
+  html.pakai-logo-kustom .logo-kustom { display: block !important; }
+  html.pakai-logo-kustom .logo-anim { display: none !important; }
+  .logo-anim .s-atas, .logo-anim .s-bawah, .logo-anim .s-atap { transform-box: fill-box; transform-origin: center; }
+  .logo-anim.masuk .s-atas { animation: sAtasMasuk 1s cubic-bezier(.22,1.25,.36,1) .25s both; }
+  .logo-anim.masuk .s-bawah { animation: sBawahMasuk 1s cubic-bezier(.22,1.25,.36,1) .25s both; }
+  .logo-anim.masuk .s-atap { animation: atapTurun .6s cubic-bezier(.2,1.5,.4,1) 1.05s both; }
+  .logo-anim.loop .s-atas { animation: sAtasLoop 1.8s cubic-bezier(.45,0,.25,1) infinite; }
+  .logo-anim.loop .s-bawah { animation: sBawahLoop 1.8s cubic-bezier(.45,0,.25,1) infinite; }
+  @keyframes sAtasMasuk { 0% { transform: translate(-18px, -30px) rotate(-14deg); opacity: 0; } 55% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+  @keyframes sBawahMasuk { 0% { transform: translate(18px, 30px) rotate(-14deg); opacity: 0; } 55% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+  @keyframes atapTurun { 0% { transform: translateY(-26px) scaleX(.5); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  @keyframes sAtasLoop { 0%, 100% { transform: translate(-6px, -11px); } 42%, 68% { transform: none; } }
+  @keyframes sBawahLoop { 0%, 100% { transform: translate(6px, 11px); } 42%, 68% { transform: none; } }
   #loading .teks { color: var(--ungu-tua); font-weight: 600; font-size: 14px; }
   #loading .titik i { display: inline-block; width: 7px; height: 7px; margin: 0 3px; border-radius: 50%; background: var(--grad); animation: lompat 1s ease-in-out infinite; }
   #loading .titik i:nth-child(2) { animation-delay: .15s; } #loading .titik i:nth-child(3) { animation-delay: .3s; }
@@ -220,10 +241,31 @@
   .pilih-wa button b { display: block; }
   .pilih-wa button small { color: var(--abu); }
   .pilih-wa .ikon { font-size: 22px; }
-  .logo-pratinjau { width: 112px; height: 112px; border-radius: 50%; object-fit: cover; border: 4px solid #fff; box-shadow: 0 8px 24px rgba(168,85,247,.3); display: block; margin: 4px auto 10px; }
+  .logo-pratinjau { width: 112px; height: 112px; border-radius: 26%; object-fit: cover; border: 4px solid #fff; box-shadow: 0 8px 24px rgba(168,85,247,.3); display: block; margin: 4px auto 10px; }
   #konfirmasi .kotak { max-height: 88vh; overflow: auto; }
 
+  /* ---------- Ikon garis monokrom ---------- */
+  .ik { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.24em; flex-shrink: 0; }
+  nav button { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  nav button .ik { width: 26px; height: 26px; }
+  nav button.aktif .ik { stroke-width: 2.2; }
+  .grid-aksi button span { display: flex; justify-content: center; margin-bottom: 4px; }
+  .grid-aksi button span .ik { width: 30px; height: 30px; color: var(--hijau); stroke-width: 1.7; }
+  .modal h3 .ik, .kotak h4 .ik { color: var(--hijau); }
+  .pilih-wa .ikon .ik { width: 26px; height: 26px; color: var(--hijau); }
+  button .ik { margin-right: 2px; }
+
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
+
+  /* ---------- Logo transparan: warna S mengikuti latar ---------- */
+  .logo-anim { --s1: #3C3489; --s2: #8B5CF6; overflow: visible; box-shadow: none !important; border-radius: 0 !important; }
+  .logo-anim .s-atas { stroke: var(--s1); }
+  .logo-anim .s-bawah { stroke: var(--s2); }
+  .logo-anim .s-atap path { fill: var(--s1); }
+  #splash .logo-anim { --s1: #ffffff; --s2: #EBDDFF; filter: drop-shadow(0 10px 16px rgba(46,16,101,.35)); }
+  html:not(.pakai-logo-kustom) #splash .wadah-logo::after { display: none; }
+  #layarLogin .logo-anim { filter: drop-shadow(0 8px 14px rgba(124,58,237,.25)); }
+  html:not(.pakai-logo-kustom) header .logo-kecil { border: 0; box-shadow: none; border-radius: 0; filter: drop-shadow(0 2px 4px rgba(46,16,101,.3)); }
 
   @media print {
     @page { size: A4; margin: 15mm; }
@@ -238,10 +280,11 @@
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-kasir" viewBox="0 0 24 24"><path d="M3 4h2l2.3 10.6a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 1.9-1.4L21 8H6.1"/><circle cx="10" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></symbol><symbol id="i-pelanggan" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16.2 14.1A5 5 0 0 1 21.5 19"/></symbol><symbol id="i-stok" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></symbol><symbol id="i-buku" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8.5 16.5v-3M12 16.5V9M15.5 16.5v-5"/></symbol><symbol id="i-atur" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol><symbol id="i-kamera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol><symbol id="i-masuk" viewBox="0 0 24 24"><path d="M12 3v9M8.5 8.5L12 12l3.5-3.5"/><path d="M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/><path d="M4 14h4l1.5 2.5h5L16 14h4"/></symbol><symbol id="i-opname" viewBox="0 0 24 24"><path d="M9 3h6v3H9z"/><path d="M7 4.5H5.5v16.5h13V4.5H17"/><path d="M9 13.5l2 2 4-4"/></symbol><symbol id="i-rusak" viewBox="0 0 24 24"><path d="M12 4L2.8 19.5h18.4z"/><path d="M12 10v4M12 17h.01"/></symbol><symbol id="i-truk" viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></symbol><symbol id="i-riwayat" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol><symbol id="i-tambah" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8.5v7M8.5 12h7"/></symbol><symbol id="i-biaya" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol><symbol id="i-dompet" viewBox="0 0 24 24"><path d="M18 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2"/><path d="M18 5v4M16 14.5h.01"/></symbol><symbol id="i-koin" viewBox="0 0 24 24"><circle cx="9" cy="9" r="5"/><path d="M14.4 10a5 5 0 1 1-4.4 4.4"/></symbol><symbol id="i-pindah" viewBox="0 0 24 24"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></symbol><symbol id="i-peralatan" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="1.5"/><path d="M6 10h12M9 6v2M9 13v3"/></symbol><symbol id="i-uang" viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="11" rx="1.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 10v4M17.5 10v4"/></symbol><symbol id="i-cetak" viewBox="0 0 24 24"><path d="M7 9V3h10v6M6 17H4V9h16v8h-2"/><path d="M7 13h10v8H7z"/></symbol><symbol id="i-kunci" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l1.5 1.5"/></symbol><symbol id="i-toko" viewBox="0 0 24 24"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 11.5V20h14v-8.5M10 20v-5h4v5"/></symbol><symbol id="i-hp" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/></symbol><symbol id="i-lonceng" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol><symbol id="i-gambar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-5 4 4 3-3 4 4"/></symbol><symbol id="i-cek" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></symbol></defs></svg>
 
 <!-- ============ SPLASH ============ -->
 <div id="splash">
-  <div class="wadah-logo"><img src="logo.svg" data-logo alt="Logo Warung Sedulur"></div>
+  <div class="wadah-logo"><svg class="logo-anim masuk" viewBox="0 0 200 200" role="img" aria-label="Logo Warung Sedulur"><g class="s-atap"><mask id="celahTenda1"><rect width="200" height="200" fill="#fff"/><path d="M82 28L78 46M100 28V46M118 28L122 46" stroke="#000" stroke-width="4"/></mask><g mask="url(#celahTenda1)"><path d="M52 46L64 28H136L148 46Z"/><path d="M52 46q12 11 24 0q12 11 24 0q12 11 24 0q12 11 24 0"/></g></g><g transform="translate(100 122) scale(1.2) translate(-100 -100)"><path class="s-atas" d="M121.0 65.7A30 30 0 1 0 103.2 114.5" fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round"/><path class="s-bawah" d="M96.8 85.5A30 30 0 1 1 79.0 134.3" fill="none" stroke="#CECBF6" stroke-width="15" stroke-linecap="round"/></g></svg><img src="logo.svg" data-logo="logo.svg" class="logo-kustom" alt="Logo usaha"></div>
   <h1 data-nama-usaha>Warung Sedulur</h1>
   <p>Kasir · Stok · Kasbon · Pembukuan</p>
   <div class="bar"><i></i></div>
@@ -250,21 +293,21 @@
   // tampilkan logo & nama usaha kustom sejak splash (disimpan dari pemakaian sebelumnya)
   (function () { try {
     var l = localStorage.getItem('logoUsaha'), n = localStorage.getItem('namaUsaha');
-    document.querySelectorAll('#splash [data-logo]').forEach(function (i) { if (l) i.src = l; });
+    if (l) { document.documentElement.classList.add('pakai-logo-kustom'); document.querySelectorAll('#splash [data-logo]').forEach(function (i) { i.src = l; }); }
     if (n) document.querySelectorAll('#splash [data-nama-usaha]').forEach(function (e) { e.textContent = n; });
   } catch (e) {} })();
 </script>
 
 <!-- ============ LOADING ============ -->
 <div id="loading" aria-live="polite">
-  <div class="cincin"><img src="logo.svg" data-logo alt=""></div>
+  <div class="cincin"><svg class="logo-anim loop" viewBox="0 0 200 200" role="img" aria-label=""><g transform="translate(100 100) scale(1.5) translate(-100 -100)"><path class="s-atas" d="M121.0 65.7A30 30 0 1 0 103.2 114.5" fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round"/><path class="s-bawah" d="M96.8 85.5A30 30 0 1 1 79.0 134.3" fill="none" stroke="#CECBF6" stroke-width="15" stroke-linecap="round"/></g></svg><img src="logo-ikon.svg" data-logo="logo-ikon.svg" class="logo-kustom" alt=""></div>
   <div class="teks" id="teksLoading">Memuat…</div>
   <div class="titik"><i></i><i></i><i></i></div>
 </div>
 
 <!-- ============ LOGIN ============ -->
 <section id="layarLogin" class="hidden">
-  <img src="logo.svg" data-logo class="logo-besar" alt="Logo Warung Sedulur">
+  <div class="logo-besar"><svg class="logo-anim masuk" viewBox="0 0 200 200" role="img" aria-label="Logo Warung Sedulur"><g class="s-atap"><mask id="celahTenda2"><rect width="200" height="200" fill="#fff"/><path d="M82 28L78 46M100 28V46M118 28L122 46" stroke="#000" stroke-width="4"/></mask><g mask="url(#celahTenda2)"><path d="M52 46L64 28H136L148 46Z"/><path d="M52 46q12 11 24 0q12 11 24 0q12 11 24 0q12 11 24 0"/></g></g><g transform="translate(100 122) scale(1.2) translate(-100 -100)"><path class="s-atas" d="M121.0 65.7A30 30 0 1 0 103.2 114.5" fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round"/><path class="s-bawah" d="M96.8 85.5A30 30 0 1 1 79.0 134.3" fill="none" stroke="#CECBF6" stroke-width="15" stroke-linecap="round"/></g></svg><img src="logo.svg" data-logo="logo.svg" class="logo-kustom" alt="Logo usaha"></div>
   <h2 data-nama-usaha>Warung Sedulur</h2>
   <p class="abu" style="margin-top:0">Masuk sekali saat online, setelah itu bisa dipakai offline.</p>
   <div class="kartu">
@@ -285,7 +328,7 @@
 <!-- ============ APLIKASI ============ -->
 <section id="layarApp" class="hidden">
   <header>
-    <img src="logo.svg" data-logo class="logo-kecil" alt="">
+    <img src="logo-putih.svg" data-logo="logo-putih.svg" class="logo-kecil" alt="">
     <h1 id="judulToko">Warung Sedulur</h1>
     <span id="statusSync">Tersinkron</span>
   </header>
@@ -296,7 +339,7 @@
       <div class="kartu">
         <div class="baris">
           <input id="cariProduk" placeholder="Cari nama / ketik barcode lalu Enter" autocomplete="off">
-          <button class="tetap" id="btnScan">📷 Scan</button>
+          <button class="tetap" id="btnScan"><svg class="ik" aria-hidden="true"><use href="#i-kamera"/></svg> Scan</button>
         </div>
         <div id="gridProduk" class="grid-produk"></div>
       </div>
@@ -337,12 +380,12 @@
     <div id="tabStok" class="tab hidden">
       <div class="kartu">
         <div class="grid-aksi">
-          <button id="btnKulakan"><span>📦</span>Barang masuk</button>
-          <button id="btnOpname"><span>📋</span>Stok opname</button>
-          <button id="btnPenyesuaian"><span>⚠️</span>Rusak / hilang</button>
-          <button id="btnSupplier"><span>🚚</span>Supplier</button>
-          <button id="btnRiwayat"><span>🕘</span>Riwayat stok</button>
-          <button id="btnProdukBaru" class="khusus-pemilik"><span>➕</span>Produk baru</button>
+          <button id="btnKulakan"><span><svg class="ik" aria-hidden="true"><use href="#i-masuk"/></svg></span>Barang masuk</button>
+          <button id="btnOpname"><span><svg class="ik" aria-hidden="true"><use href="#i-opname"/></svg></span>Stok opname</button>
+          <button id="btnPenyesuaian"><span><svg class="ik" aria-hidden="true"><use href="#i-rusak"/></svg></span>Rusak / hilang</button>
+          <button id="btnSupplier"><span><svg class="ik" aria-hidden="true"><use href="#i-truk"/></svg></span>Supplier</button>
+          <button id="btnRiwayat"><span><svg class="ik" aria-hidden="true"><use href="#i-riwayat"/></svg></span>Riwayat stok</button>
+          <button id="btnProdukBaru" class="khusus-pemilik"><span><svg class="ik" aria-hidden="true"><use href="#i-tambah"/></svg></span>Produk baru</button>
         </div>
       </div>
       <div class="kartu">
@@ -357,12 +400,12 @@
       <div class="kartu">
         <b>Catat keuangan</b>
         <div class="grid-aksi" style="margin-top:10px">
-          <button data-catat="BEBAN"><span>🧾</span>Biaya</button>
-          <button data-catat="PRIVE"><span>👛</span>Ambil pribadi</button>
-          <button data-catat="SETOR_MODAL"><span>💰</span>Setor modal</button>
-          <button data-catat="PINDAH_KAS"><span>🔁</span>Kas ↔ Bank</button>
-          <button id="btnAset"><span>🧊</span>Peralatan</button>
-          <button id="btnBayarUtang"><span>💸</span>Bayar utang</button>
+          <button data-catat="BEBAN"><span><svg class="ik" aria-hidden="true"><use href="#i-biaya"/></svg></span>Biaya</button>
+          <button data-catat="PRIVE"><span><svg class="ik" aria-hidden="true"><use href="#i-dompet"/></svg></span>Ambil pribadi</button>
+          <button data-catat="SETOR_MODAL"><span><svg class="ik" aria-hidden="true"><use href="#i-koin"/></svg></span>Setor modal</button>
+          <button data-catat="PINDAH_KAS"><span><svg class="ik" aria-hidden="true"><use href="#i-pindah"/></svg></span>Kas ↔ Bank</button>
+          <button id="btnAset"><span><svg class="ik" aria-hidden="true"><use href="#i-peralatan"/></svg></span>Peralatan</button>
+          <button id="btnBayarUtang"><span><svg class="ik" aria-hidden="true"><use href="#i-uang"/></svg></span>Bayar utang</button>
         </div>
       </div>
       <div class="kartu tidak-cetak">
@@ -386,7 +429,7 @@
         </div>
         <div class="baris" style="margin-top:12px">
           <button class="utama" id="btnMuatLaporan">Tampilkan</button>
-          <button id="btnCetakLaporan">🖨️ Cetak / PDF</button>
+          <button id="btnCetakLaporan"><svg class="ik" aria-hidden="true"><use href="#i-cetak"/></svg> Cetak / PDF</button>
         </div>
       </div>
       <div id="peringatanLaporan"></div>
@@ -406,9 +449,9 @@
       <div class="kartu">
         <b>Akun &amp; pengguna</b>
         <div class="grid-aksi" style="grid-template-columns:repeat(2,1fr);margin-top:10px">
-          <button id="btnGantiPin"><span>🔑</span>Ganti PIN saya</button>
-          <button id="btnKelolaPengguna" class="khusus-pemilik"><span>👥</span>Kelola pengguna</button>
-          <button id="btnPengaturanUsaha" class="khusus-pemilik"><span>🏪</span>Pengaturan usaha &amp; logo</button>
+          <button id="btnGantiPin"><span><svg class="ik" aria-hidden="true"><use href="#i-kunci"/></svg></span>Ganti PIN saya</button>
+          <button id="btnKelolaPengguna" class="khusus-pemilik"><span><svg class="ik" aria-hidden="true"><use href="#i-pelanggan"/></svg></span>Kelola pengguna</button>
+          <button id="btnPengaturanUsaha" class="khusus-pemilik"><span><svg class="ik" aria-hidden="true"><use href="#i-toko"/></svg></span>Pengaturan usaha &amp; logo</button>
         </div>
       </div>
       <div class="kartu">
@@ -428,11 +471,11 @@
   </main>
 
   <nav id="navUtama">
-    <button data-tab="tabKasir">🧾<br>Kasir</button>
-    <button data-tab="tabKasbon">👥<br>Pelanggan</button>
-    <button data-tab="tabStok">📦<br>Stok</button>
-    <button data-tab="tabBuku">📊<br>Buku</button>
-    <button data-tab="tabAtur">⚙️<br>Atur</button>
+    <button data-tab="tabKasir"><svg class="ik" aria-hidden="true"><use href="#i-kasir"/></svg><span>Kasir</span></button>
+    <button data-tab="tabKasbon"><svg class="ik" aria-hidden="true"><use href="#i-pelanggan"/></svg><span>Pelanggan</span></button>
+    <button data-tab="tabStok"><svg class="ik" aria-hidden="true"><use href="#i-stok"/></svg><span>Stok</span></button>
+    <button data-tab="tabBuku"><svg class="ik" aria-hidden="true"><use href="#i-buku"/></svg><span>Buku</span></button>
+    <button data-tab="tabAtur"><svg class="ik" aria-hidden="true"><use href="#i-atur"/></svg><span>Atur</span></button>
   </nav>
 </section>
 

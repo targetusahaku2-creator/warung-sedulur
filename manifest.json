@@ -6,8 +6,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#ec4899",
-  "theme_color": "#a21caf",
+  "background_color": "#3C3489",
+  "theme_color": "#3C3489",
   "lang": "id",
   "icons": [
     {
@@ -20,10 +20,16 @@
       "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "logo.svg",
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "logo-ikon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
